@@ -21,6 +21,7 @@ var _page_label: Label
 
 func build() -> void:
 	closable = true
+	_vault_height = size.y
 	_title = UiArt.label("VAULT", 11, UiArt.GOLD_HI)
 	_title.position = Vector2(12, 2)
 	_title.size = Vector2(200, 14)
@@ -60,6 +61,7 @@ func build() -> void:
 		b.position = Vector2(2 + k * 110, 2)
 		b.pressed.connect(func(): Server.account_vault_show(k))
 		_acct.add_child(b)
+	Server.vault_coins_changed.connect(_set_account_coins)
 	PlayerData.inventory_changed.connect(refresh)
 	PlayerData.changed.connect(refresh)
 
@@ -67,6 +69,14 @@ func build() -> void:
 ## The vault's coins (CUSTOM, owner 2026-10-09: the 1.65 vault held objects only): a strip under the window with what
 ## the vault holds and DEPOSIT / WITHDRAW, each asking how much (platinum / gold / silver / copper).
 var _coins: Label
+var _deposit: Button
+var _withdraw: Button
+var _vault_height := 400.0
+var _account_coins := false
+var _account_balance := 0
+var _coin_request := ""
+var _coin_pending := false
+var _coin_dialog: ConfirmationDialog
 
 
 func _build_coins() -> void:
@@ -92,9 +102,14 @@ func _build_coins() -> void:
 	wd.position = Vector2(114, 18)
 	wd.pressed.connect(func(): _ask_amount(false))
 	strip.add_child(wd)
+	_deposit = dep
+	_withdraw = wd
 
 
 func _ask_amount(deposit: bool) -> void:
+	if _account_coins:
+		_ask_account_amount(deposit)
+		return
 	var have := PlayerData.total_copper() if deposit else PlayerData.vault_copper
 	if have <= 0:
 		PlayerData.message.emit("You have no coins to deposit." if deposit else "Your vault holds no coins.", "error")
@@ -131,13 +146,88 @@ func _ask_amount(deposit: bool) -> void:
 	d.popup_centered()
 
 
-## The server's vault (Server.vault_open): which slots - your vault 110-149 or an account vault page 150-249. The coin
-## strip is the offline vault's (the server's vaults hold items only).
+func _ask_account_amount(deposit: bool) -> void:
+	if _coin_request == "" or _coin_pending or is_instance_valid(_coin_dialog):
+		return
+	var have := PlayerData.total_copper() if deposit else _account_balance
+	if have <= 0:
+		return
+	var d := ConfirmationDialog.new()
+	_coin_dialog = d
+	d.title = "Deposit coins" if deposit else "Withdraw coins"
+	d.ok_button_text = "Deposit" if deposit else "Withdraw"
+	var box := VBoxContainer.new()
+	var info := Label.new()
+	info.text = ("You carry %s." if deposit else "Your vault holds %s.") % PlayerData.money_string(have)
+	box.add_child(info)
+	var row := HBoxContainer.new()
+	var fields: Array[SpinBox] = []
+	var names := ["mithril", "platinum", "gold", "silver", "copper"]
+	var values := [10000000000, 10000000, 10000, 100, 1]
+	var split := PlayerData.split_money(have)
+	for i in names.size():
+		var sp := SpinBox.new()
+		sp.suffix = " " + names[i]
+		sp.max_value = 999 if i < 3 else 99
+		sp.custom_minimum_size.x = 100
+		row.add_child(sp)
+		fields.append(sp)
+	box.add_child(row)
+	var all := Button.new()
+	all.text = "All"
+	all.pressed.connect(func():
+		for i in names.size():
+			fields[i].value = int(split[names[i]]))
+	box.add_child(all)
+	d.add_child(box)
+	d.confirmed.connect(func():
+		var amount := 0
+		for i in fields.size():
+			fields[i].apply()
+			amount += int(fields[i].value) * int(values[i])
+		if amount > 0 and amount <= have:
+			_send_account_coins(deposit, amount)
+		elif amount > have:
+			PlayerData.message.emit("Enter an amount no larger than the available balance.", "error")
+		d.queue_free())
+	d.canceled.connect(d.queue_free)
+	get_tree().root.add_child(d)
+	d.popup_centered()
+	fields[2].get_line_edit().grab_focus()
+
+
+func _set_account_coins(request: String, balance: int) -> void:
+	if not _account_coins or not visible:
+		return
+	_account_balance = balance
+	_coin_request = request
+	_coin_pending = false
+	refresh()
+
+
+func _send_account_coins(deposit: bool, amount: int) -> void:
+	if _coin_request == "" or _coin_pending or not Server.account_vault_open:
+		return
+	var request := _coin_request
+	_coin_pending = true
+	refresh()
+	Server.command("/accountvaultcoins %s %d %s" % ["deposit" if deposit else "withdraw", amount, request])
+	await get_tree().create_timer(3.0).timeout
+	if _coin_request == request:
+		_coin_pending = false
+		refresh()
+
+
+## Server item vaults share this window; only the account keeper offers server-backed coins.
 var _acct: Control
 
 
 func hide_window() -> void:
 	Server.account_vault_open = false
+	_coin_request = ""
+	_coin_pending = false
+	if is_instance_valid(_coin_dialog):
+		_coin_dialog.queue_free()
 	super.hide_window()
 
 
@@ -145,10 +235,18 @@ func open_range(title: String, first: int, count: int) -> void:
 	first_slot = first
 	slot_count = count
 	page = 0
-	if _coins:
-		_coins.get_parent().visible = false
-	if _acct:
-		_acct.visible = title.begins_with("ACCOUNT VAULT")
+	if is_instance_valid(_coin_dialog):
+		_coin_dialog.queue_free()
+	var from_keeper := title.begins_with("ACCOUNT VAULT")
+	_account_coins = from_keeper and Server.world_mode == "1.65"
+	_coin_request = ""
+	_coin_pending = false
+	_account_balance = 0
+	var strip := _coins.get_parent() as Control
+	strip.visible = _account_coins
+	strip.position.y = 426 if _account_coins else 402
+	_acct.visible = from_keeper
+	size.y = maxf(_vault_height, 466.0 if _account_coins else (424.0 if from_keeper else _vault_height))
 	open_for(title)
 
 
@@ -169,7 +267,14 @@ func refresh() -> void:
 	if not visible:
 		return
 	if _coins:
-		_coins.text = "VAULT COINS: " + PlayerData.money_string(PlayerData.vault_copper).to_upper()
+		if _account_coins and _coin_request == "":
+			_coins.text = "VAULT COINS: LOADING"
+		else:
+			var balance := _account_balance if _account_coins else PlayerData.vault_copper
+			_coins.text = "VAULT COINS: " + PlayerData.money_string(balance).to_upper()
+		var locked := _account_coins and (_coin_request == "" or _coin_pending)
+		_deposit.disabled = locked or (_account_coins and PlayerData.total_copper() <= 0)
+		_withdraw.disabled = locked or (_account_coins and _account_balance <= 0)
 	for r in _rows:
 		(r as VaultRow).refresh()
 

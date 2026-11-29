@@ -1139,7 +1139,9 @@ func _show_recipe() -> void:
 	_levels.text = "REQUIRES %s %d (YOU %d)   ITEM LEVEL %d   %s" % [tname.to_upper(), lvl, skill(),
 			int(selected.get("level", 0)), String(CON_NAMES.get(con, "")).to_upper()]
 	var lines := []
-	if String(selected.get("hand_label", "")) != "":
+	if String(selected.get("shield_size", "")) != "":
+		lines.append("Shield size: [b]%s[/b]" % String(selected.shield_size))
+	elif String(selected.get("hand_label", "")) != "":
 		lines.append("Weapon use: [b]%s[/b]" % String(selected.hand_label))
 	if con >= 3:
 		lines.append("[color=#cc80ff]Too hard for you yet: 0% to make it.[/color]")

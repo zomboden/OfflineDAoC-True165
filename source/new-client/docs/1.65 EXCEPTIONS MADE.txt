@@ -3,7 +3,11 @@
    Warcry patch notes): "you can store only objects in the Vaults - since money does not have weight... there is no
    need to store money in the vault". There was no account vault in 1.65: none of the 2001-2004 period sources mention
    one. The old OfflineDAoC server had both, the regular vault and a custom freeshard AccountVaultKeeper.
-   Changed:
+   True 1.65 servers let you deposit and withdraw coins at an Account Vault Keeper. Characters on the same
+   account and realm share the balance across both item pages. The server saves the character's purse and the
+   vault balance in one transaction. The regular character vault remains an item vault.
+
+   Earlier standalone client behavior:
    - The vault (all 40 slots, both pages) is shared by every character of the account IN THE SAME REALM. Albion,
      Midgard and Hibernia each have their own vault. Saved in user://vaults/<account>_<realm>.json.
    - The vault holds coins: DEPOSIT / WITHDRAW at the vault window. Coins carried on a character stay that

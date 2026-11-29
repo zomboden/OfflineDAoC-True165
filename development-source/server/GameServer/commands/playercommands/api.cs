@@ -25,7 +25,7 @@ namespace DOL.GS.Commands
 			{
 				client.Player.HideSpecializationAPI = !client.Player.HideSpecializationAPI;
 				client.Out.SendMessage("API specialization details: " + (client.Player.HideSpecializationAPI ? "hidden" : "shown"), eChatType.CT_System, eChatLoc.CL_SystemWindow);
-				GameServer.Database.SaveObject(client.Player.DBCharacter); // using this instead of SaveIntoDatabase() because we don't want to display it to the player to avoid save abuse
+				client.Player.SaveCharacterRecord(); // using this instead of SaveIntoDatabase() because we don't want to display it to the player to avoid save abuse
 			}
 		}
 	}

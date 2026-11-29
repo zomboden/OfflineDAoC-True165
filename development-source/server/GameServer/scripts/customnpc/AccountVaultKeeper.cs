@@ -23,8 +23,7 @@ namespace DOL.GS
             message += "I am happy to offer you my services.\n\n";
             message += "You can browse the [first] or [second] page of your Account Vault.";
             player.Out.SendMessage(message, eChatType.CT_Say, eChatLoc.CL_PopupWindow);
-            player.ActiveInventoryObject = player.AccountVault;
-            player.Out.SendInventoryItemsUpdate(player.ActiveInventoryObject.GetClientInventory(player), eInventoryWindowType.HouseVault);
+            OpenPage(player, 0);
             return true;
         }
 
@@ -33,24 +32,29 @@ namespace DOL.GS
             if (!base.WhisperReceive(source, text))
                 return false;
 
-            if (source is not GamePlayer player)
+            if (source is not GamePlayer player || player.HCFlag)
                 return false;
 
             if (text.Equals("first", System.StringComparison.OrdinalIgnoreCase))
             {
-                AccountVault vault = new(player, 0, GetDummyVaultItem(player));
-                player.ActiveInventoryObject = vault;
-                player.Out.SendInventoryItemsUpdate(vault.GetClientInventory(player), eInventoryWindowType.HouseVault);
+                OpenPage(player, 0);
             }
 
             if (text.Equals("second", System.StringComparison.OrdinalIgnoreCase))
             {
-                AccountVault vault = new(player, 1, GetDummyVaultItem(player));
-                player.ActiveInventoryObject = vault;
-                player.Out.SendInventoryItemsUpdate(vault.GetClientInventory(player), eInventoryWindowType.HouseVault);
+                OpenPage(player, 1);
             }
 
             return true;
+        }
+
+        private void OpenPage(GamePlayer player, int page)
+        {
+            AccountVault vault = new(player, page, GetDummyVaultItem(player)) { Keeper = this };
+            player.ActiveInventoryObject = vault;
+            player.Out.SendInventoryItemsUpdate(vault.GetClientInventory(player), eInventoryWindowType.HouseVault);
+            if (AccountVaultCoins.CanUse(player, vault))
+                AccountVaultCoins.SendState(player, vault);
         }
 
         public static DbItemTemplate GetDummyVaultItem(GamePlayer player)
@@ -85,6 +89,9 @@ namespace DOL.GS
     public class AccountVault : GameHouseVault
     {
         private static readonly Logging.Logger log = Logging.LoggerManager.Create(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+
+        internal AccountVaultKeeper Keeper { get; init; }
+        internal string CoinRequest { get; set; } = Guid.NewGuid().ToString("N");
 
         private string _vaultOwner;
         private int _vaultNumber = 0;

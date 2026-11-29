@@ -719,6 +719,8 @@ func _on_world_inner(kind: String, d: Dictionary) -> void:
 				if _quiet_delves > 0 and String(d.get("text", "")).begins_with("Delve objectType="):
 					_quiet_delves -= 1                       # a GM's debug line for a hover's request (the old client
 					return                                   # asked only on a right-click, where it still shows)
+				if int(d.get("type", -1)) == 0 and _accept_vault_coins(String(d.get("text", ""))):
+					return
 				_exchange_text(String(d.get("text", "")))
 				if String(d.get("text", "")).contains("of your Account Vault"):
 					account_vault_at = Time.get_ticks_msec()          # (the keeper's greeting: page one comes next)
@@ -1874,6 +1876,7 @@ signal gear_changed                      # your worn items changed (the figure r
 ## Vault Keeper a page of the account vault every character of the account shares (HouseVault window, client slots
 ## 150-249 - the same slots the Realm Exchange listing chest uses, so they follow whichever of the two is open).
 signal vault_open(title: String, first: int, count: int)
+signal vault_coins_changed(request: String, balance: int)
 const VAULT_FIRST := 110
 const VAULT_COUNT := 40
 const ACCOUNT_VAULT_COUNT := 100
@@ -1890,6 +1893,17 @@ var account_vault_at := 0
 var account_vault_page := 0
 var account_vault_open := false          # its window is up (VaultWindow): moves in and out (slots 150+) are its own
 const ACCOUNT_VAULT_MS := 30000
+
+
+func _accept_vault_coins(text: String) -> bool:
+	if not text.begins_with("[VAULT-COINS] "):
+		return false
+	var fields := text.split(" ", false)
+	if account_vault_open and fields.size() == 3 and fields[1].length() == 32 and fields[2].is_valid_int():
+		var balance := int(fields[2])
+		if balance >= 0 and balance <= 9999999999999:
+			vault_coins_changed.emit(fields[1], balance)
+	return true
 
 
 func account_vault_recent() -> bool:

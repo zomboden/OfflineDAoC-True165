@@ -84,7 +84,7 @@ namespace DOL.GS {
                 // True 1.65 Mode: on the character (see GamePlayer's load).
                 player.DBCharacter.CraftingPrimarySkill = (int)player.CraftingPrimarySkill;
                 player.DBCharacter.SerializedCraftingSkills = cs;
-                GameServer.Database.SaveObject(player.DBCharacter);
+                player.SaveCharacterRecord();
                 return;
             }
             craftingForRealm.SerializedCraftingSkills = cs;

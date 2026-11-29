@@ -53,6 +53,7 @@ for codes, names in [
     for c, n in zip(codes.split(), names.split('|')):
         PREFIX[c] = n
 ALL_PREFIXES = sorted(set(PREFIX.values()), key=len, reverse=True)
+SHIELD_SIZES = {1: 'Small', 2: 'Medium', 3: 'Large'}
 
 # 1.65 recipes that can never be made (owner 2026-11-06 via the server chat): metalworking's tempered metal studs /
 # wire / strapping / scales need the old components 1.65 retired, so nothing in a 1.65 world produces them; the server
@@ -89,13 +90,13 @@ def base_of(name):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--annotate-existing', action='store_true',
-                        help='Preserve the installed recipe list; update only labels, handedness and model icons')
+                        help='Preserve the installed recipe list; update only labels and model icons')
     args = parser.parse_args()
     previous = json.loads(OUT.read_text(encoding='utf-8')) if args.annotate_existing else None
     db = sqlite3.connect(DB.as_uri() + '?mode=ro', uri=True)
     bonus_names = json.loads((TOP / 'godot/content/items/bonus_names.json').read_text(encoding='utf-8'))
-    product_info = {r[0].lower(): {'object_type': r[1], 'hand': r[2], 'bonus_type': r[3], 'bonus_value': r[4]}
-                    for r in db.execute('SELECT Id_nb,Object_Type,Hand,Bonus1Type,Bonus1 FROM ItemTemplate')}
+    product_info = {r[0].lower(): {'object_type': r[1], 'hand': r[2], 'bonus_type': r[3], 'bonus_value': r[4], 'shield_size': r[5]}
+                    for r in db.execute('SELECT Id_nb,Object_Type,Hand,Bonus1Type,Bonus1,Type_Damage FROM ItemTemplate')}
 
     def describe(entry, product_id):
         info = product_info.get((product_id or '').lower(), {})
@@ -104,6 +105,11 @@ def main():
             entry['bonus_name'] = bonus_names[str(bonus)][0]
             entry['bonus_value'] = int(info['bonus_value'])
             entry['group'] = entry['base'] + ' — ' + entry['bonus_name']
+        if info.get('object_type') == 42:
+            # Match the server's minimum size for equip and block checks.
+            size = SHIELD_SIZES.get(max(1, info['shield_size'] or 0))
+            if size:
+                entry['shield_size'] = size
         if 0 < int(info.get('object_type', 0)) < 32:
             entry['hand_label'] = {0: 'Main hand', 1: 'Two-handed', 2: 'Either hand'}.get(info.get('hand'), '')
         return entry
@@ -234,7 +240,7 @@ def main():
                         new = fresh.get(entry['id'])
                         if new is None:
                             continue  # retain installed entries absent from this source snapshot
-                        for key in ('model', 'bonus_name', 'bonus_value', 'hand_label'):
+                        for key in ('model', 'bonus_name', 'bonus_value', 'hand_label', 'shield_size'):
                             if key in new:
                                 entry[key] = new[key]
                         if 'bonus_name' in new:

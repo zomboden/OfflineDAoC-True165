@@ -4,6 +4,9 @@ The newest version is first.
 
 ## 1.1 (coming next)
 
+- Crafted shield recipes show whether the shield is small, medium, or large beside the crafting details.
+- Account Vault Keepers have Deposit and Withdraw buttons. Characters on the same account and realm share the vault balance.
+
 - Battleground bots form an assault party at a reachable muster point. The party advances together, waits for nearby
   support, and stays together through the breach and on the route to the keep lord.
 - One eligible bot can buy a ram before the push. The assault party can also use melee and regroup after losses.

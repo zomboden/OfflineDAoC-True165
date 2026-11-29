@@ -1282,7 +1282,7 @@ namespace DOL.GS
                 BindYpos = Y;
                 BindZpos = Z;
                 if (DBCharacter != null)
-                    GameServer.Database.SaveObject(DBCharacter);
+                    SaveCharacterRecord();
             }
 
             //if we are not bound yet lets check if we are in a house where we can bind
@@ -1320,7 +1320,7 @@ namespace DOL.GS
                         BindHouseYpos = outsideY;
                         BindHouseZpos = house.Z;
                         if (DBCharacter != null)
-                            GameServer.Database.SaveObject(DBCharacter);
+                            SaveCharacterRecord();
                     }
                 }
             }
@@ -6527,9 +6527,54 @@ namespace DOL.GS
         /// Gets the money value this player owns
         /// </summary>
         /// <returns></returns>
+        private object _walletLock;
+        private object WalletLock => LazyInitializer.EnsureInitialized(ref _walletLock);
+
         public virtual long GetCurrentMoney()
         {
-            return Money.GetMoney(Mithril, Platinum, Gold, Silver, Copper);
+            lock (WalletLock)
+                return Money.GetMoney(Mithril, Platinum, Gold, Silver, Copper);
+        }
+
+        internal void SaveCharacterRecord()
+        {
+            lock (WalletLock)
+                GameServer.Database.SaveObject(DBCharacter);
+        }
+
+        internal string TransferVaultCoins(DbAccountXCustomParam balance, long amount, bool deposit,
+            SqlObjectDatabase database)
+        {
+            lock (WalletLock)
+            {
+                long wallet = GetCurrentMoney();
+                long stored = AccountVaultCoins.Balance(balance);
+                string error = AccountVaultCoins.CalculateTransfer(wallet, stored, amount, deposit,
+                    out long nextWallet, out long nextStored);
+                if (error != null)
+                    return error;
+
+                string original = balance.Value;
+                balance.Value = nextStored.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                SetWalletCoins(nextWallet);
+                if (!database.SaveObjectsAtomically([DBCharacter, balance]))
+                {
+                    SetWalletCoins(wallet);
+                    balance.Value = original;
+                    return "The vault could not save your transfer. Your coins were returned.";
+                }
+            }
+            Out.SendUpdateMoney();
+            return null;
+        }
+
+        private void SetWalletCoins(long money)
+        {
+            Mithril = Money.GetMithril(money);
+            Platinum = Money.GetPlatinum(money);
+            Gold = Money.GetGold(money);
+            Silver = Money.GetSilver(money);
+            Copper = Money.GetCopper(money);
         }
 
         public long ApplyGuildDues(long money)
@@ -6575,13 +6620,8 @@ namespace DOL.GS
         /// <param name="cl">message chat location</param>
         public virtual void AddMoney(long money, string messageFormat, eChatType ct, eChatLoc cl)
         {
-            long newMoney = GetCurrentMoney() + money;
-
-            Copper = Money.GetCopper(newMoney);
-            Silver = Money.GetSilver(newMoney);
-            Gold = Money.GetGold(newMoney);
-            Platinum = Money.GetPlatinum(newMoney);
-            Mithril = Money.GetMithril(newMoney);
+            lock (WalletLock)
+                SetWalletCoins(GetCurrentMoney() + money);
 
             Out.SendUpdateMoney();
 
@@ -6620,16 +6660,13 @@ namespace DOL.GS
         /// <returns>true if successfull, false if player doesn't have enough money</returns>
         public virtual bool RemoveMoney(long money, string messageFormat, eChatType ct, eChatLoc cl)
         {
-            if (money > GetCurrentMoney())
-                return false;
-
-            long newMoney = GetCurrentMoney() - money;
-
-            Mithril = Money.GetMithril(newMoney);
-            Platinum = Money.GetPlatinum(newMoney);
-            Gold = Money.GetGold(newMoney);
-            Silver = Money.GetSilver(newMoney);
-            Copper = Money.GetCopper(newMoney);
+            lock (WalletLock)
+            {
+                long current = GetCurrentMoney();
+                if (money > current)
+                    return false;
+                SetWalletCoins(current - money);
+            }
 
             Out.SendUpdateMoney();
 
@@ -8258,7 +8295,7 @@ namespace DOL.GS
                     SerializedIgnoreList = value.OfType<string>().ToArray();
 
                 if (DBCharacter != null)
-                    GameServer.Database.SaveObject(DBCharacter);
+                    SaveCharacterRecord();
             }
         }
 
@@ -10815,7 +10852,7 @@ namespace DOL.GS
                 DBCharacter.ActiveWeaponSlot = (byte)((byte)ActiveWeaponSlot | (byte)rangeAttackComponent.ActiveQuiverSlot);
 
                 styleComponent.OnPlayerSaveIntoDatabase();
-                GameServer.Database.SaveObject(DBCharacter);
+                SaveCharacterRecord();
                 Inventory.SaveIntoDatabase(InternalID);
 
                 DbCoreCharacter cachedCharacter = null;
