@@ -52812,6 +52812,14 @@
   {
    "sql": "UPDATE ItemTemplate SET Item_Type=29, Object_Type=0, AllowedClasses='' WHERE Id_nb='cq_finished_skalklan_amulet' AND Item_Type=40 AND Object_Type=0",
    "reason": "Restore documented Classic quest equipment interaction: cq_finished_skalklan_amulet"
+  },
+  {
+   "sql": "UPDATE ItemTemplate SET Type_Damage=3 WHERE lower(Id_nb) IN ('rowan_tower_shield3', 'heartwood_tower_shield3', 'runewood_reinforced_tower_shield3') AND Realm=3 AND Object_Type=42 AND COALESCE(Type_Damage,0)=0",
+   "reason": "Hibernian crafted tower shields match the large shield size of the other material tiers"
+  },
+  {
+   "sql": "UPDATE ItemUnique SET Type_Damage=3 WHERE (lower(Id_nb) IN ('rowan_tower_shield3', 'heartwood_tower_shield3', 'runewood_reinforced_tower_shield3') OR lower(substr(Id_nb,1,20))='rowan_tower_shield3#' OR lower(substr(Id_nb,1,24))='heartwood_tower_shield3#' OR lower(substr(Id_nb,1,34))='runewood_reinforced_tower_shield3#') AND Realm=3 AND Object_Type=42 AND COALESCE(Type_Damage,0)=0",
+   "reason": "Hibernian crafted tower shields match the large shield size of the other material tiers; correct existing crafted copies"
   }
  ]
 }

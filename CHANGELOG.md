@@ -5,6 +5,10 @@ The newest version is first.
 ## 1.1 (coming next)
 
 - Crafted shield recipes show whether the shield is small, medium, or large beside the crafting details.
+- Hibernia's rowan tower shield, heartwood tower shield, and runewood reinforced tower shield use Large Shield rules.
+  The [updated Crafting Guide](https://github.com/zomboden/OfflineDAoC-True165/releases/download/v1.0/OfflineDAoC-True165-1.1-preview-Crafting-Guide.zip)
+  groups recipes by shield size. The [updated Offline Database](https://github.com/zomboden/OfflineDAoC-True165/releases/download/v1.0/OfflineDAoC-True165-1.1-preview-Offline-Database.zip)
+  shows the corrected sizes in item lookups.
 - Account Vault Keepers have Deposit and Withdraw buttons. Characters on the same account and realm share the vault balance.
 
 - Battleground bots form an assault party at a reachable muster point. The party advances together, waits for nearby
