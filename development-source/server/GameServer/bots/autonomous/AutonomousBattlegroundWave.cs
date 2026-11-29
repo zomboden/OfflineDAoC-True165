@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using DOL.GS.Keeps;
@@ -24,11 +25,12 @@ public static class AutonomousBattlegroundWave
     public const long WaveSpentCheckMilliseconds = 3 * 60_000;
     public const int WaveSpentNearKeep = 4;
 
-    private const int RallyRadius = 450;
+    internal const int RallyRadius = 900;
+    private const float SafeStagingDistance = 4_300f;
+    private static readonly int[] MusterAngles = [0, -35, 35, -70, 70, -105, 105, 145, -145, 180];
     public const int RallyReady = 6;
     public const long RallyWaitMilliseconds = 50_000;
     public const long RegroupMilliseconds = 35_000;
-    private const float GateRallyDistance = 1_300f;
 
     public enum RallyDecision { Hold, Push, Regroup }
 
@@ -47,9 +49,13 @@ public static class AutonomousBattlegroundWave
 
     private sealed class Wave
     {
-        public Vector3? Staging, Rally;
-        public bool RallySet, PushReleased, ReadyHealer;
-        public int Rallied;
+        public Vector3? Staging;
+        public readonly List<GameBot> Mustered = new();
+        public Group Party;
+        public long NextPartyAttempt, NextRamPurchase, RamRunnerUntil;
+        public long RamRunnerId;
+        public int PartyAlive;
+        public bool FormingParty;
         public long RegroupUntil, NextStagingSearch;
         public long GatherSince, GoingSince, NextCount, NextTotalCount;
         public bool Going;
@@ -106,15 +112,16 @@ public static class AutonomousBattlegroundWave
                 wave.KeepHolder = central.Realm;
                 wave.GatherSince = now;
                 wave.Going = false;
+                wave.Party = null;
                 wave.RegroupUntil = 0;
                 wave.NextCount = 0;
             }
 
             RefreshAttendance(wave, bot.Realm, bracket, central, now);
-            bool allowed = AllowsAssault(wave.Total, wave.Going, wave.NearKeep, now - wave.GoingSince);
-            if (!allowed && wave.Going)
+            if (wave.Party != null && (wave.PartyAlive < WaveSpentNearKeep ||
+                now - wave.GoingSince >= WaveSpentCheckMilliseconds && wave.NearKeep < WaveSpentNearKeep))
                 EndWave(wave, bot.Realm, bracket, now, regroup: true);
-            return allowed || CanRegroup(wave.Total, now, wave.RegroupUntil);
+            return wave.Party != null || !IsTooFew(wave.Total) || CanRegroup(wave.Total, now, wave.RegroupUntil);
         }
     }
 
@@ -135,13 +142,15 @@ public static class AutonomousBattlegroundWave
         {
             if (!wave.Staging.HasValue)
             {
-                if (now < wave.NextStagingSearch) return false;
+                if (now < wave.NextStagingSearch)
+                    return HoldWithoutStaging(bot, out staging, out progress);
                 wave.NextStagingSearch = now + 30_000;
                 wave.Staging = StagingPoint(bot, bracket, central);
                 if (wave.Staging.HasValue)
                     wave.NextCount = 0; // Include the newly selected staging point in the attendance sample.
             }
-            if (!wave.Staging.HasValue) return false;
+            if (!wave.Staging.HasValue)
+                return HoldWithoutStaging(bot, out staging, out progress);
             staging = wave.Staging.Value;
             RefreshAttendance(wave, bot.Realm, bracket, central, now);
             bool classic = Classic165Mode.IsOn;
@@ -152,14 +161,11 @@ public static class AutonomousBattlegroundWave
             }
             if (wave.Going)
             {
+                if (classic)
+                    return false; // The classic force has its own committed party and attendance.
                 if (now - wave.GoingSince >= WaveSpentCheckMilliseconds && wave.NearKeep < WaveSpentNearKeep)
                 {
-                    EndWave(wave, bot.Realm, bracket, now, regroup: classic);
-                    if (classic)
-                    {
-                        progress = "Regrouping after the last push";
-                        return true;
-                    }
+                    EndWave(wave, bot.Realm, bracket, now, regroup: false);
                 }
                 else return false;
             }
@@ -169,8 +175,7 @@ public static class AutonomousBattlegroundWave
             {
                 wave.Going = true;
                 wave.GoingSince = now;
-                wave.RallySet = false;
-                wave.PushReleased = false;
+                wave.NextPartyAttempt = 0;
                 Log.Info($"BG_WAVE_ASSAULT battleground={bracket.Name} realm={GlobalConstants.RealmToName(bot.Realm)} keep=\"{central.Name}\" " +
                          $"gathered={wave.Gathered} needed={needed} inside={wave.Total} minutes={(now - wave.GatherSince) / 60_000.0:0.0}");
                 return false;
@@ -180,10 +185,21 @@ public static class AutonomousBattlegroundWave
         }
     }
 
-    /// <summary>The first push assembles outside the gate at a reachable point. Once committed,
-    /// retain the release across door changes so the survivors can exploit a breach immediately.</summary>
+    private static bool HoldWithoutStaging(GameBot bot, out Vector3 point, out string progress)
+    {
+        point = new(bot.X, bot.Y, bot.Z);
+        progress = "Waiting for a reachable muster point";
+        return Classic165Mode.IsOn;
+    }
+
+    public static bool IsCommitted(Group party, Group membership) => party != null && party == membership;
+
+    public static bool HasColumnSupport(int present, int nearby, bool healerPresent, bool healerNearby) =>
+        nearby >= Math.Min(present, WaveSpentNearKeep) && (!healerPresent || healerNearby);
+
+    /// <summary>Release the actual party that assembled, including when the gate is already open.</summary>
     public static bool TryHoldForPush(GameBot bot, BattlegroundBrackets.Bracket bracket, AbstractGameKeep keep,
-        GameKeepDoor gate, out Vector3 point, out string progress)
+        out Vector3 point, out string progress)
     {
         point = default;
         progress = string.Empty;
@@ -191,48 +207,95 @@ public static class AutonomousBattlegroundWave
             return false;
 
         long now = GameLoop.GameLoopTime;
+        GameBot[] recruits;
+        long generation;
         lock (wave)
         {
-            if (!wave.Going || wave.PushReleased || !wave.Staging.HasValue)
+            if (!wave.Staging.HasValue)
                 return false;
-            if (!wave.RallySet)
-            {
-                Vector3 stage = wave.Staging.Value;
-                Vector3 raw = KeepRaidDoors.StandOff(keep, gate, GateRallyDistance);
-                var region = bot.CurrentRegion;
-                var zone = region?.GetZone((int)raw.X, (int)raw.Y);
-                var nav = PathfindingProvider.Instance;
-                wave.Rally = stage;
-                if (zone != null && nav is { IsAvailable: true } && nav.HasNavmesh(zone) &&
-                    nav.GetClosestPoint(zone, raw, 210, 210, 320, nav.BlockingDoorAvoidanceFilters) is { } floor &&
-                    AutonomousZoneItinerary.HasCompleteCorridor(
-                        AutonomousKeepApproachNavigation.ForRealm(nav, region, bot.Realm), zone, stage, floor))
-                    wave.Rally = floor;
-                wave.RallySet = true;
-            }
+            point = wave.Staging.Value;
+            if (IsCommitted(wave.Party, bot.Group))
+                return false;
+
+            progress = wave.Party == null ? "Forming a supported assault party" : "Waiting for the next assault party";
+            if (!wave.Going || wave.Party != null || wave.FormingParty || now < wave.NextPartyAttempt)
+                return true;
 
             RefreshAttendance(wave, bot.Realm, bracket, keep, now);
-            RallyDecision decision = DecideRally(wave.Rallied, wave.ReadyHealer, now - wave.GoingSince);
-            if (decision == RallyDecision.Push)
-            {
-                wave.PushReleased = true;
-                Log.Info($"BG_WAVE_PUSH battleground={bracket.Name} realm={GlobalConstants.RealmToName(bot.Realm)} " +
-                         $"ready={wave.Rallied} healer={wave.ReadyHealer}");
-                return false;
-            }
-            if (decision == RallyDecision.Regroup)
+            bool hasHealer = wave.Mustered.Exists(ReadyHealer);
+            RallyDecision decision = DecideRally(wave.Mustered.Count, hasHealer, now - wave.GoingSince);
+            if (decision == RallyDecision.Hold)
+                return true;
+            if (decision == RallyDecision.Regroup || now - wave.GoingSince >= 2 * RallyWaitMilliseconds)
             {
                 EndWave(wave, bot.Realm, bracket, now, regroup: true);
-                point = wave.Staging.Value;
-                progress = "Regrouping after the approach";
                 return true;
             }
+            wave.FormingParty = true;
+            wave.NextPartyAttempt = now + 5_000;
+            generation = wave.GoingSince;
+            recruits = wave.Mustered.ToArray();
+        }
 
-            point = wave.Rally.Value;
-            progress = $"{wave.Rallied}/{RallyReady} ready at the approach";
+        // Group operations acquire the coordinator's lock. Never nest it inside the wave lock.
+        Group party = null;
+        bool committed = false;
+        try
+        {
+            party = AutonomousBotGroupCoordinator.FormBattlegroundAssaultParty(recruits, point, bracket.RegionId, bot.Realm,
+                now - generation < RallyWaitMilliseconds ? RallyReady : WaveSpentNearKeep,
+                requireSupport: now - generation < RallyWaitMilliseconds);
+        }
+        finally
+        {
+            lock (wave)
+            {
+                wave.FormingParty = false;
+                if (party != null && wave.Going && wave.GoingSince == generation && keep.Realm == wave.KeepHolder)
+                {
+                    wave.Party = party;
+                    committed = IsCommitted(party, bot.Group);
+                    wave.PartyAlive = party.MemberCount;
+                    wave.GoingSince = now;
+                    Log.Info($"BG_WAVE_PUSH battleground={bracket.Name} realm={GlobalConstants.RealmToName(bot.Realm)} " +
+                             $"ready={party.MemberCount} healer={recruits.Any(member => member.Group == party && ReadyHealer(member))} " +
+                             $"muster={(int)point.X},{(int)point.Y},{(int)point.Z}");
+                }
+            }
+        }
+        return !committed;
+    }
+
+    internal static bool ClaimRamPurchase(GameBot bot, long now, bool inRange)
+    {
+        if (!Waves.TryGetValue((bot.CurrentRegionID, bot.Realm), out Wave wave))
+            return false;
+        lock (wave)
+        {
+            if (now < wave.RamRunnerUntil)
+                return wave.RamRunnerId == bot.DatabaseID && !IsCommitted(wave.Party, bot.Group);
+            if (wave.Party != null || wave.Total < MinimumWave + (inRange ? 0 : 2) || now < wave.NextRamPurchase)
+                return false;
+            wave.RamRunnerId = bot.DatabaseID;
+            wave.RamRunnerUntil = now + 90_000;
+            wave.NextRamPurchase = now + 120_000;
             return true;
         }
     }
+
+    internal static void FinishRamPurchase(GameBot bot)
+    {
+        if (!Waves.TryGetValue((bot.CurrentRegionID, bot.Realm), out Wave wave))
+            return;
+        lock (wave)
+            if (wave.RamRunnerId == bot.DatabaseID)
+                wave.RamRunnerUntil = 0;
+    }
+
+    internal static bool HealingRole(GameBot bot) => bot.CharacterClass != null &&
+        BotPartyRoles.IsHealingClass((eCharacterClass)bot.CharacterClass.ID);
+
+    internal static bool ReadyHealer(GameBot bot) => bot.ManaPercent >= 40 && HealingRole(bot);
 
     private static void RefreshAttendance(Wave wave, eRealm realm, BattlegroundBrackets.Bracket bracket,
         AbstractGameKeep central, long now)
@@ -243,10 +306,8 @@ public static class AutonomousBattlegroundWave
         var stage = wave.Staging;
         var stagePoint = stage.HasValue ? new Point3D((int)stage.Value.X, (int)stage.Value.Y, (int)stage.Value.Z) : null;
 
-        var rallyPoint = wave.Going && wave.RallySet && !wave.PushReleased && wave.Rally is Vector3 rally
-            ? new Point3D((int)rally.X, (int)rally.Y, (int)rally.Z) : null;
-        wave.Total = wave.Gathered = wave.NearKeep = wave.Rallied = 0;
-        wave.ReadyHealer = false;
+        wave.Total = wave.Gathered = wave.NearKeep = wave.PartyAlive = 0;
+        wave.Mustered.Clear();
         foreach (GameBot other in AutonomousBotRegistry.Snapshot())
         {
             if (!other.IsAlive || other.Realm != realm || other.CurrentRegionID != bracket.RegionId ||
@@ -254,24 +315,31 @@ public static class AutonomousBattlegroundWave
                 continue;
 
             wave.Total++;
-            if (stagePoint != null && other.IsWithinRadius(stagePoint, 900)) wave.Gathered++;
-            if (other.IsWithinRadius(keepPoint, 2_500)) wave.NearKeep++;
-            if (rallyPoint == null || !other.IsWithinRadius(rallyPoint, RallyRadius) ||
-                other.IsCrowdControlled || other.HealthPercent < 60)
-                continue;
-            wave.Rallied++;
-            wave.ReadyHealer |= other.ManaPercent >= 40 && other.CharacterClass != null &&
-                BotPartyRoles.IsHealingClass((eCharacterClass)other.CharacterClass.ID);
+            if (stagePoint != null && other.IsWithinRadius(stagePoint, RallyRadius))
+            {
+                wave.Gathered++;
+                if (wave.Party == null && CanMuster(other) && (now >= wave.RamRunnerUntil || other.DatabaseID != wave.RamRunnerId))
+                    wave.Mustered.Add(other);
+            }
+            if (IsCommitted(wave.Party, other.Group))
+                wave.PartyAlive++;
+            if ((wave.Party == null || other.Group == wave.Party) && other.IsWithinRadius(keepPoint, 2_500))
+                wave.NearKeep++;
         }
     }
+
+    internal static bool CanMuster(GameBot bot) => !bot.InCombat && !bot.IsAttacking &&
+        !bot.IsCrowdControlled && !bot.IsReturningAfterRelease && !bot.IsOnStableMasterRoute && bot.HealthPercent >= 60 &&
+        (bot.Brain as DOL.AI.Brain.BotBrain)?.HasAggro != true;
 
     private static void EndWave(Wave wave, eRealm realm, BattlegroundBrackets.Bracket bracket, long now, bool regroup)
     {
         wave.Going = false;
+        wave.Party = null;
         wave.RegroupUntil = regroup ? now + RegroupMilliseconds : 0;
         wave.GatherSince = now;
         Log.Info($"BG_WAVE_SPENT battleground={bracket.Name} realm={GlobalConstants.RealmToName(realm)} " +
-                 $"nearKeep={wave.NearKeep} inside={wave.Total}");
+                 $"nearKeep={wave.NearKeep} inside={wave.Total} partyAlive={wave.PartyAlive}");
     }
 
     /// <summary>On the realm's side of the keep: from the keep toward the realm's field arrival, on the navmesh.</summary>
@@ -279,14 +347,36 @@ public static class AutonomousBattlegroundWave
     {
         GameLocation arrival = BattlegroundBrackets.BotArrival(bracket, bot.Realm);
         if (arrival == null) return null;
-        Vector3 keep = new(central.X, central.Y, central.Z);
-        Vector3 toward = new Vector3(arrival.X, arrival.Y, arrival.Z) - keep;
+        GameKeepDoor outer = central.Doors.Values.Where(door => KeepRaidDoors.IsRaidGate(central, door))
+            .OrderBy(KeepRaidDoors.Number).FirstOrDefault();
+        Vector3? approach = outer == null ? null : KeepRaidDoors.StandOff(central, outer, 700);
+        return FindStagingPoint(PathfindingProvider.Instance, bot.CurrentRegion, bot.Realm,
+            new(arrival.X, arrival.Y, arrival.Z), new(central.X, central.Y, central.Z), Classic165Mode.IsOn, approach);
+    }
+
+    public static Vector3? FindStagingPoint(IPathfindingMgr nav, Region region, eRealm realm,
+        Vector3 arrival, Vector3 keep, bool classic, Vector3? approach)
+    {
+        Vector3 toward = arrival - keep;
         float length = toward.Length();
         if (length < 1) return null;
-        Vector3 raw = keep + toward / length * Math.Min(StagingDistance, length * 0.8f);
-        Zone zone = WorldMgr.GetRegion(bracket.RegionId)?.GetZone((int)raw.X, (int)raw.Y);
-        IPathfindingMgr nav = PathfindingProvider.Instance;
-        if (zone == null || !nav.IsAvailable || !nav.HasNavmesh(zone)) return null;
-        return nav.GetClosestPoint(zone, raw, 600, 600, 2_000, nav.DefaultFilters);
+        if (!nav.IsAvailable) return null;
+        float distance = Math.Min(classic ? SafeStagingDistance : StagingDistance, length * 0.8f);
+        var routes = classic ? AutonomousKeepApproachNavigation.ForRealm(nav, region, realm) : nav;
+        for (int attempt = 0; attempt < (classic ? MusterAngles.Length : 1); attempt++)
+        {
+            float angle = MusterAngles[attempt] * MathF.PI / 180;
+            float sin = MathF.Sin(angle), cos = MathF.Cos(angle);
+            Vector3 rotated = new(toward.X * cos - toward.Y * sin, toward.X * sin + toward.Y * cos, toward.Z);
+            Vector3 raw = keep + rotated / length * distance;
+            Zone zone = region?.GetZone((int)raw.X, (int)raw.Y);
+            if (zone == null || !nav.HasNavmesh(zone) ||
+                nav.GetClosestPoint(zone, raw, 600, 600, 2_000, nav.DefaultFilters) is not { } floor)
+                continue;
+            if (!classic || AutonomousZoneItinerary.HasCompleteCorridor(routes, zone, arrival, floor, roads: true) &&
+                (!approach.HasValue || AutonomousZoneItinerary.HasCompleteCorridor(routes, zone, floor, approach.Value)))
+                return floor;
+        }
+        return null;
     }
 }

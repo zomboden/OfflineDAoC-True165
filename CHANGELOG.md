@@ -4,8 +4,9 @@ The newest version is first.
 
 ## 1.1 (coming next)
 
-- Autonomous battleground attackers rally for a coordinated gate push, clear nearby guards together, and regroup after losses.
-  They can use siege or melee against closed gates and head for the lord when the breach is open.
+- Battleground bots form an assault party at a reachable muster point. The party advances together, waits for nearby
+  support, and stays together through the breach and on the route to the keep lord.
+- One eligible bot can buy a ram before the push. The assault party can also use melee and regroup after losses.
 - The experimental cast bar is retained in the client source and disabled in game.
 - Weapon glows use the attachment points from the original client. Combat and casting control when they light up.
 - Bow and crossbow shots show the original arrow in flight. Confirmed hits can leave arrows in the target for 30 seconds.

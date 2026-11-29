@@ -27,6 +27,7 @@ namespace DOL.GS
         private const int BattlegroundGuardClearRadius = 1_300;
         private long _nextBattlegroundRoamTick;
         private Vector3? _battlegroundRoamPoint;
+        private long _nextBattlegroundRamCheck;
         private int _battlegroundApproachDoor;
         private Vector3 _battlegroundDoorApproach;
 
@@ -95,13 +96,17 @@ namespace DOL.GS
                         LeaveRamCrew(bot);
                 }
                 // The realm assaults as one wave (AutonomousBattlegroundWave); a bot in a fight finishes it first.
-                if (!bot.InCombat && shutGate != null)
+                if (!bot.InCombat && (classic || shutGate != null))
                 {
+                    if (classic && shutGate != null && TryProvisionBattlegroundRam(bot, bracket, central))
+                        return true;
                     if (AutonomousBattlegroundWave.ShouldGather(bot, bracket, central, out Vector3 staging, out string gathered))
                         return HoldBattlegroundAssault(bot, bracket, central, staging, "Gathering for the assault", gathered);
-                    if (classic && AutonomousBattlegroundWave.TryHoldForPush(bot, bracket, central, shutGate,
+                    if (classic && AutonomousBattlegroundWave.TryHoldForPush(bot, bracket, central,
                             out Vector3 rally, out string ready))
-                        return HoldBattlegroundAssault(bot, bracket, central, rally, "Forming for the gate push", ready);
+                        return HoldBattlegroundAssault(bot, bracket, central, rally, "Mustering for the keep assault", ready);
+                    if (classic && HoldBattlegroundColumn(bot, bracket, central, shutGate))
+                        return true;
                 }
 
                 // Keep the ordinary threat scan and combat AI. At the gate, agree on a nearby
@@ -109,7 +114,7 @@ namespace DOL.GS
                 GameLiving target = classic && shutGate != null && bot.IsWithinRadius(shutGate, BattlegroundGuardClearRadius)
                     ? FindRvrTarget(bot, shutGate)
                     : null;
-                if (target == null && classic && shutGate != null && TryRunSiegeJob(bot))
+                if (target == null && classic && shutGate != null && TryRunSiegeJob(bot, allowSupplyErrand: false))
                     return true;
                 target ??= FindReachableEnemyDoor(bot, shutGate, classic);
                 // The normal threat scan and retaliation have already had their turn. Avoid pulling
@@ -339,6 +344,89 @@ namespace DOL.GS
             door != null && bot.IsWithinRadius(door, classic ? BattlegroundDoorMeleeReach(door) : BattlegroundGateGuardRadius) &&
             GameServer.ServerRules.IsAllowedToAttack(bot, door, true) ? door : null;
 
+        private bool TryProvisionBattlegroundRam(GameBot bot, BattlegroundBrackets.Bracket bracket, AbstractGameKeep keep)
+        {
+            long now = GameLoop.GameLoopTime;
+            if (now < _nextBattlegroundRamCheck)
+                return false;
+            _nextBattlegroundRamCheck = now + 30_000;
+            if (bot.Group != null || !AutonomousSiegeJobs.Eligible(bot) || AutonomousBattlegroundWave.HealingRole(bot) ||
+                BotPartyRoles.IsTank(bot) || BattlegroundSiegeMaster(bot) is not { } master ||
+                !bot.IsWithinRadius(master, 8_000))
+                return false;
+            string kit = BotSiegeRuntime.Kit(bot.Realm, BotSiegeKind.Ram);
+            if (BotSiegeRuntime.Item(bot, kit) != null || SoldBy(master, kit) is not { } offer ||
+                AutonomousBotEconomy.PurchaseBudget(bot) < offer.Price ||
+                bot.Inventory == null || bot.Inventory.FindFirstEmptySlot(eInventorySlot.FirstBackpack, eInventorySlot.LastBackpack) == eInventorySlot.Invalid)
+                return false;
+            bool inRange = bot.IsWithinRadius(master, GS.ServerProperties.Properties.WORLD_PICKUP_DISTANCE);
+            if (!AutonomousBattlegroundWave.ClaimRamPurchase(bot, now, inRange))
+                return false;
+            if (!inRange)
+            {
+                _nextBattlegroundRamCheck = now; // Retain the native route order until the shared runner reservation expires.
+                if (!ApproachSupplyMerchant(bot, master))
+                {
+                    SetBattlegroundStatus(bot, bracket, "Fetching a ram before the assault", keep.Name);
+                    return true;
+                }
+            }
+            if (BuyFromSiegeMaster(bot, offer, 1))
+                Log.Info($"BG_RAM_SUPPLIED battleground={bracket.Name} keep={keep.KeepID} bot={bot.Name} copper={offer.Price}");
+            AutonomousBattlegroundWave.FinishRamPurchase(bot);
+            return false;
+        }
+
+        private bool HoldBattlegroundColumn(GameBot bot, BattlegroundBrackets.Bracket bracket,
+            AbstractGameKeep keep, GameKeepDoor gate)
+        {
+            Group party = bot.Group;
+            if (party?.LivingLeader is not GameBot leader || leader.CurrentRegionID != bot.CurrentRegionID)
+                return false;
+
+            const int supportRange = 850;
+            if (bot != leader)
+            {
+                if (bot.IsWithinRadius(leader, supportRange) &&
+                    (gate == null || leader.IsWithinRadius(gate, BattlegroundGuardClearRadius) || leader.InCombat))
+                    return false;
+                Vector3 center = new(leader.X, leader.Y, leader.Z);
+                Vector3 slot = AutonomousBotGroupCoordinator.FormationPoint(bot, center, tight: gate == null);
+                if (bot.IsWithinRadius(leader, FormationFollowReach))
+                {
+                    AutonomousGroupPace.CatchUp(bot, bot.GetDistanceTo(leader), GameLoop.GameLoopTime);
+                    AutonomousGroupFormationFollow.Ensure(bot, leader, center, slot, tight: gate == null);
+                }
+                else
+                    IssuePath(bot, slot, retargetWhileMoving: true);
+                SetBattlegroundStatus(bot, bracket, "Moving with assault party", keep.Name, $"Following {leader.Name}");
+                return true;
+            }
+
+            int present = 0, nearby = 0;
+            bool healerPresent = false, healerNearby = false;
+            foreach (GameLiving member in party.GetMembersInTheGroup())
+            {
+                if (!member.IsAlive || member.CurrentRegionID != bot.CurrentRegionID)
+                    continue;
+                present++;
+                bool healer = member is GameBot helper && AutonomousBattlegroundWave.ReadyHealer(helper);
+                healerPresent |= healer;
+                if (bot.IsWithinRadius(member, supportRange))
+                {
+                    nearby++;
+                    healerNearby |= healer;
+                }
+            }
+            if (AutonomousBattlegroundWave.HasColumnSupport(present, nearby, healerPresent, healerNearby))
+                return false;
+            bot.StopMovingOnPath();
+            bot.StopMoving();
+            SetBattlegroundStatus(bot, bracket, "Waiting for assault party", keep.Name,
+                "Keeping the front line within reach of support");
+            return true;
+        }
+
         private bool HoldBattlegroundAssault(GameBot bot, BattlegroundBrackets.Bracket bracket,
             AbstractGameKeep keep, Vector3 point, string activity, string progress)
         {
@@ -346,6 +434,7 @@ namespace DOL.GS
                 IssuePath(bot, point);
             else
             {
+                AutonomousGroupFormationFollow.Release(bot);
                 bot.StopMovingOnPath();
                 bot.StopMoving();
             }

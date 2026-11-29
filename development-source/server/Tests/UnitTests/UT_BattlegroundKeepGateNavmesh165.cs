@@ -171,6 +171,21 @@ public class UT_BattlegroundKeepGateNavmesh165
                         if (field == null || Walk(field.Value, start.Value) != PathfindingStatus.PathFound)
                             failures.Add($"{name}: the start is not on the open field");
                     }
+                    if (lord.HasValue && BattlegroundBrackets.ForRegion(regionId) is { } bracket)
+                    {
+                        foreach (eRealm realm in new[] { eRealm.Albion, eRealm.Midgard, eRealm.Hibernia })
+                        {
+                            GameLocation arrival = BattlegroundBrackets.BotArrival(bracket, realm);
+                            Vector3? muster = AutonomousBattlegroundWave.FindStagingPoint(nav, region, realm,
+                                new(arrival.X, arrival.Y, arrival.Z), keep.Point, classic: true, approach: start.Value);
+                            if (!muster.HasValue || Vector2.Distance(new(muster.Value.X, muster.Value.Y),
+                                    new(keep.Point.X, keep.Point.Y)) < 3_000 ||
+                                Walk(muster.Value, start.Value) != PathfindingStatus.PathFound)
+                                failures.Add($"{name}: {realm} has no usable exterior muster");
+                            else
+                                TestContext.WriteLine($"BG MUSTER {name} {realm}: {muster.Value}");
+                        }
+                    }
                     Set(outer, eDoorState.Open); Set(inner, eDoorState.Open);
                     PathfindingStatus open = Walk(start.Value, end.Value);
                     if (lord.HasValue && BattlegroundBrackets.IsBattlegroundRegion(regionId))

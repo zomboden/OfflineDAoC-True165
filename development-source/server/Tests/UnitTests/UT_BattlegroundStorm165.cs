@@ -60,6 +60,27 @@ namespace DOL.GS.Tests
             Assert.That(KeepRaidDoors.NextRaidGate([(1, false, 2_000f), (2, false, 1_500f)]), Is.EqualTo(-1));
         }
 
+        [Test]
+        public void OnlyTheMusteredPartyReceivesThePush()
+        {
+            var party = new Group((GameLiving)null);
+            var unrelated = new Group((GameLiving)null);
+            Assert.That(AutonomousBattlegroundWave.IsCommitted(party, party), Is.True);
+            Assert.That(AutonomousBattlegroundWave.IsCommitted(party, unrelated), Is.False);
+            Assert.That(AutonomousBattlegroundWave.IsCommitted(party, null), Is.False);
+            Assert.That(AutonomousBattlegroundWave.IsCommitted(null, null), Is.False);
+        }
+
+        [TestCase(8, 3, true, true, false)]
+        [TestCase(8, 6, true, false, false)]
+        [TestCase(8, 4, true, true, true)]
+        [TestCase(5, 4, false, false, true)]
+        public void ColumnKeepsItsSupportWithinReach(int present, int nearby, bool healerPresent, bool healerNearby, bool advance)
+        {
+            Assert.That(AutonomousBattlegroundWave.HasColumnSupport(present, nearby, healerPresent, healerNearby),
+                Is.EqualTo(advance));
+        }
+
         // ---- the defense loop (BG250 D1, BG252 S3, BG253 F2)
 
         [TestCase((ushort)250, false)]

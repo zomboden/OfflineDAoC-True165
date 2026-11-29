@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 
 namespace DOL.GS;
 
@@ -48,6 +49,83 @@ public static partial class AutonomousBotGroupCoordinator
                 if (TryFormSiegeParty(roster, members)) formed++;
                 foreach (GameBot mate in mates) free.Remove(mate);
             }
+        }
+    }
+
+    // Form a real party, as frontier sieges do, using only recruits already at the muster.
+    internal static Group FormBattlegroundAssaultParty(GameBot[] recruits, Vector3 muster, ushort regionId,
+        eRealm realm, int minimum, bool requireSupport)
+    {
+        lock (Sync)
+        {
+            var point = new Point3D((int)muster.X, (int)muster.Y, (int)muster.Z);
+            var ready = recruits.Where(bot => bot.IsAlive && bot.Realm == realm && bot.CurrentRegionID == regionId &&
+                !bot.IsPlayerLedGroup && !bot.IsTemporaryGroupHelper && AutonomousObjectiveAssignments.IsBattlegroundPvp(bot) &&
+                AutonomousBattlegroundWave.CanMuster(bot) && bot.IsWithinRadius(point, AutonomousBattlegroundWave.RallyRadius)).ToHashSet();
+            var units = new List<GameBot[]>();
+            var examined = new HashSet<Group>();
+            foreach (GameBot bot in ready.OrderBy(bot => bot.DatabaseID))
+            {
+                Group group = bot.Group;
+                if (group == null)
+                {
+                    units.Add([bot]);
+                    continue;
+                }
+                if (!examined.Add(group) || !Sessions.TryGetValue(group, out Session old) ||
+                    old.ObjectiveKind != eAutonomousObjectiveKind.Battleground || old.Ending)
+                    continue;
+                var members = group.GetMembersInTheGroup();
+                if (members.All(member => member is GameBot candidate && ready.Contains(candidate)))
+                    units.Add(members.OfType<GameBot>().ToArray());
+            }
+
+            // Merge whole bot-only groups so nobody is pulled away from an existing party.
+            string ramKit = BotSiegeRuntime.Kit(realm, BotSiegeKind.Ram);
+            var ordered = units.OrderByDescending(unit => unit.Any(AutonomousBattlegroundWave.ReadyHealer))
+                .ThenByDescending(unit => unit.Any(bot => BotSiegeRuntime.Item(bot, ramKit) != null))
+                .ThenByDescending(unit => unit.Any(BotPartyRoles.IsTank)).ThenByDescending(unit => unit.Length);
+            var chosen = new List<GameBot>(SiegePartySize);
+            foreach (GameBot[] unit in ordered)
+                if (chosen.Count + unit.Length <= SiegePartySize)
+                    chosen.AddRange(unit);
+            if (chosen.Count < minimum || requireSupport && !chosen.Any(AutonomousBattlegroundWave.ReadyHealer))
+                return null;
+            GameBot leader = chosen.FirstOrDefault(BotPartyRoles.IsTank) ?? chosen[0];
+            Group[] oldGroups = chosen.Where(bot => bot.Group != null).Select(bot => bot.Group).Distinct().ToArray();
+            if (oldGroups.Length == 1 && chosen.All(bot => bot.Group == oldGroups[0]) &&
+                Sessions.TryGetValue(oldGroups[0], out Session existing) &&
+                !IsAssemblyPhase(existing.Phase) && !existing.Recovery.IsRegrouping)
+                return oldGroups[0];
+
+            foreach (Group old in oldGroups)
+                old.DisbandGroup();
+            var party = new Group(leader);
+            GroupMgr.AddGroup(party);
+            if (!party.AddMember(leader))
+            {
+                GroupMgr.RemoveGroup(party);
+                return null;
+            }
+            foreach (GameBot mate in chosen)
+                if (mate != leader) party.AddMember(mate);
+
+            GameBot[] joined = BotMembers(party);
+            Session session = joined.Length >= minimum && (!requireSupport || joined.Any(AutonomousBattlegroundWave.ReadyHealer))
+                ? NewSession(party, leader, joined.Length, eAutonomousObjectiveKind.Battleground) : null;
+            if (session == null)
+            {
+                party.DisbandGroup();
+                return null;
+            }
+            session.Phase = "Traveling";
+            session.LeaderReadyForAssembly = true;
+            Sessions[party] = session;
+            StartTaskClock(session, joined);
+            WriteSessionMetadata(session, joined);
+            Log.Info($"BG_ASSAULT_PARTY_FORMED group={session.Id} region={regionId} leader={leader.Name} " +
+                     $"size={joined.Length} members={string.Join(",", joined.Select(member => member.Name))}");
+            return party;
         }
     }
 

@@ -90,21 +90,21 @@ namespace DOL.GS
                 ReportSiegeCombatAttendance(bot, now);
         }
 
-        private bool TryRunSiegeJob(GameBot bot)
+        private bool TryRunSiegeJob(GameBot bot, bool allowSupplyErrand = true)
         {
             long now = GameLoop.GameLoopTime;
             ReportBattleAttendance(bot, now);
-            if (TryRunSiegeJobCore(bot, now)) return true;
+            if (TryRunSiegeJobCore(bot, now, allowSupplyErrand)) return true;
             return TryCrewRam(bot, now);
         }
 
-        private bool TryRunSiegeJobCore(GameBot bot, long now)
+        private bool TryRunSiegeJobCore(GameBot bot, long now, bool allowSupplyErrand)
         {
             if (_rvrIntent is not (AutonomousRvrEventLayer.Intent.AssaultKeep or AutonomousRvrEventLayer.Intent.AssaultRelicKeep or AutonomousRvrEventLayer.Intent.DefendEvent))
             { if (_siegeJobKeep!=null) ReleaseSiegeJob(bot); return false; }
             if (_siegeSupplyItem != null)
             {
-                if (_siegeJobKeep != _rvrDestination?.Id) { ReleaseSiegeJob(bot); return false; }
+                if (!allowSupplyErrand || _siegeJobKeep != _rvrDestination?.Id) { ReleaseSiegeJob(bot); return false; }
                 AutonomousSiegeJobs.Refresh(bot);
                 return SupplySiegeItem(bot,_siegeSupplyItem,_siegeSupplyCount);
             }
@@ -250,7 +250,13 @@ namespace DOL.GS
             if (NeedsNewKit(Classic165Mode.IsOn, owned != null, BotSiegeRuntime.Item(bot, kitId) != null))
             {
                 // A Siege Master that does not sell the realm's kit: the siegecrafters, as before.
-                if (SellsHere(BattlegroundSiegeMaster(bot), kitId)) return SupplySiegeItem(bot, kitId, 1);
+                if (SellsHere(BattlegroundSiegeMaster(bot), kitId))
+                {
+                    if (allowSupplyErrand) return SupplySiegeItem(bot, kitId, 1);
+                    ReleaseSiegeJob(bot);
+                    _siegeNextAttempt = now + 30_000;
+                    return false;
+                }
                 if (!CrafterBots165.SupplySiege(bot, kitId))
                 {
                     SiegeStatus(bot, "Waiting for a siegecrafter's engine", target);
@@ -260,7 +266,13 @@ namespace DOL.GS
             }
             // A battleground crew with an artillery engine and no stones or bolts fetches them from its Siege Master (the
             // remote restock in SiegeAmmo165.Ready stays the frontier's way, and the fallback where no Siege Master stands).
-            if (NeedsSiegeMasterAmmo(bot, owned, _siegeKind) is { } ammoId) return SupplySiegeItem(bot, ammoId, SiegeAmmo165.RestockTarget);
+            if (NeedsSiegeMasterAmmo(bot, owned, _siegeKind) is { } ammoId)
+            {
+                if (allowSupplyErrand) return SupplySiegeItem(bot, ammoId, SiegeAmmo165.RestockTarget);
+                ReleaseSiegeJob(bot);
+                _siegeNextAttempt = now + 30_000;
+                return false;
+            }
             // True 1.65 Mode: artillery fires only with ammunition (SiegeAmmo165; rams need none). The crew restocks when it
             // takes the job (muster time) and again after a supply run of RestockRetryMilliseconds; with none it leaves the
             // engine (ammunition still in it stays for another crew) and goes back to the door work of ordinary RvR.
