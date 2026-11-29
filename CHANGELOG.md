@@ -2,7 +2,7 @@
 
 The newest version is first.
 
-## 1.1 (coming next)
+## 1.1
 
 - Account Vault Keepers show a dedicated five-coin balance panel and matching granite deposit and withdrawal dialogs.
 - Fast character switches no longer let a delayed character-list refresh interrupt the new session's NPC updates.
