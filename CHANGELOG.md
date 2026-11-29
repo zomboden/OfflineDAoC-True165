@@ -4,6 +4,13 @@ The newest version is first.
 
 ## 1.1 (coming next)
 
+- Account Vault coin dialogs use the classic granite theme. The balance uses the inventory's five coin icons and counts.
+- Crafting details, hover tooltips, and right-click item details identify the armor type.
+- Dragging to rotate the camera while dead keeps the corpse facing the same direction.
+- Classic player and gamebot run animations use the same race-specific timing at equal movement speeds.
+- Dyed classic armor and helmets share dark-dye treatment and a matte finish that keeps leather and cloth detail visible.
+- Autonomous Wardens keep their travel chant through brief stops, including the pause to cast it. Combat and longer stops can still change the chant.
+
 - Crafted shield recipes show whether the shield is small, medium, or large beside the crafting details.
 - Hibernia's rowan tower shield, heartwood tower shield, and runewood reinforced tower shield use Large Shield rules.
   The [updated Crafting Guide](https://github.com/zomboden/OfflineDAoC-True165/releases/download/v1.0/OfflineDAoC-True165-1.1-preview-Crafting-Guide.zip)

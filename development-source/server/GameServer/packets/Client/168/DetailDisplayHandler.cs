@@ -1361,6 +1361,11 @@ namespace DOL.GS.PacketHandler.Client.v168
 		/// </summary>
 		public void WriteClassicArmorInfos(IList<string> output, DbInventoryItem item, GameClient client)
 		{
+            if (Classic165Mode.IsOn)
+            {
+                string armor = GlobalConstants.ObjectTypeToName(item.Object_Type).Replace(" (armor)", string.Empty);
+                output.Add($"Armor type: {System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(armor)}");
+            }
 			output.Add(" ");
 			output.Add(" ");
 			output.Add(LanguageMgr.GetTranslation(client.Account.Language, "DetailDisplayHandler.WriteClassicArmorInfos.ArmorMod"));

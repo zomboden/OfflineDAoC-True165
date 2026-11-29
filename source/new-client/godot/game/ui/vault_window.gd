@@ -69,6 +69,8 @@ func build() -> void:
 ## The vault's coins (CUSTOM, owner 2026-10-09: the 1.65 vault held objects only): a strip under the window with what
 ## the vault holds and DEPOSIT / WITHDRAW, each asking how much (platinum / gold / silver / copper).
 var _coins: Label
+var _coin_display: Control
+var _denominations: Array[Label] = []
 var _deposit: Button
 var _withdraw: Button
 var _vault_height := 400.0
@@ -94,6 +96,19 @@ func _build_coins() -> void:
 	_coins.size = Vector2(204, 12)
 	_coins.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	strip.add_child(_coins)
+	# The backpack artwork already contains all five coins and their denomination letters.
+	_coin_display = UiArt.picture("old_pperdoll", Rect2(0, 418, 200, 27))
+	_coin_display.position = Vector2(8, 2)
+	_coin_display.hide()
+	strip.add_child(_coin_display)
+	for i in InventorySheet.COINS.size():
+		var count := UiArt.label("0", 8, UiArt.CREAM)
+		count.position = Vector2(InventorySheet.LETTER_X[i] + 9, 15)
+		count.size = Vector2(28, 11)
+		count.tooltip_text = InventorySheet.COINS[i].capitalize()
+		count.mouse_filter = Control.MOUSE_FILTER_PASS
+		_coin_display.add_child(count)
+		_denominations.append(count)
 	var dep := UiArt.button("Deposit", Vector2(96, 16), 9)
 	dep.position = Vector2(6, 18)
 	dep.pressed.connect(func(): _ask_amount(true))
@@ -155,7 +170,26 @@ func _ask_account_amount(deposit: bool) -> void:
 	var d := ConfirmationDialog.new()
 	_coin_dialog = d
 	d.title = "Deposit coins" if deposit else "Withdraw coins"
-	d.ok_button_text = "Deposit" if deposit else "Withdraw"
+	d.ok_button_text = "DEPOSIT" if deposit else "WITHDRAW"
+	d.cancel_button_text = "CANCEL"
+	var skin := Theme.new()
+	skin.default_font = UiArt.font()
+	skin.default_font_size = 16
+	skin.set_stylebox("embedded_border", "Window", UiArt.granite_style())
+	skin.set_stylebox("panel", "AcceptDialog", UiArt.granite_style())
+	skin.set_color("title_color", "Window", UiArt.GOLD_HI)
+	skin.set_color("font_color", "Label", UiArt.CREAM)
+	skin.set_color("font_color", "Button", UiArt.CREAM)
+	skin.set_color("font_color", "LineEdit", UiArt.CREAM)
+	var input_style := StyleBoxFlat.new()
+	input_style.bg_color = Color(0.08, 0.07, 0.06)
+	input_style.border_color = UiArt.GOLD.darkened(0.4)
+	input_style.set_border_width_all(1)
+	skin.set_stylebox("normal", "LineEdit", input_style)
+	var button_states := {"normal": 0, "hover": 1, "pressed": 2, "disabled": 3}
+	for button_state in button_states:
+		skin.set_stylebox(button_state, "Button", UiArt.bar_style(button_states[button_state]))
+	d.theme = skin
 	var box := VBoxContainer.new()
 	var info := Label.new()
 	info.text = ("You carry %s." if deposit else "Your vault holds %s.") % PlayerData.money_string(have)
@@ -166,15 +200,19 @@ func _ask_account_amount(deposit: bool) -> void:
 	var values := [10000000000, 10000000, 10000, 100, 1]
 	var split := PlayerData.split_money(have)
 	for i in names.size():
+		var column := VBoxContainer.new()
+		var name_label := UiArt.label(String(names[i]), 12, UiArt.GOLD_HI)
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(name_label)
 		var sp := SpinBox.new()
-		sp.suffix = " " + names[i]
 		sp.max_value = 999 if i < 3 else 99
-		sp.custom_minimum_size.x = 100
-		row.add_child(sp)
+		sp.custom_minimum_size.x = 70
+		column.add_child(sp)
+		row.add_child(column)
 		fields.append(sp)
 	box.add_child(row)
-	var all := Button.new()
-	all.text = "All"
+	var all := UiArt.button("All", Vector2(84, 20), 12)
+	all.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	all.pressed.connect(func():
 		for i in names.size():
 			fields[i].value = int(split[names[i]]))
@@ -245,8 +283,11 @@ func open_range(title: String, first: int, count: int) -> void:
 	var strip := _coins.get_parent() as Control
 	strip.visible = _account_coins
 	strip.position.y = 426 if _account_coins else 402
+	strip.size.y = 53 if _account_coins else 38
+	_deposit.position.y = 32 if _account_coins else 18
+	_withdraw.position.y = _deposit.position.y
 	_acct.visible = from_keeper
-	size.y = maxf(_vault_height, 466.0 if _account_coins else (424.0 if from_keeper else _vault_height))
+	size.y = maxf(_vault_height, 481.0 if _account_coins else (424.0 if from_keeper else _vault_height))
 	open_for(title)
 
 
@@ -267,6 +308,12 @@ func refresh() -> void:
 	if not visible:
 		return
 	if _coins:
+		_coin_display.visible = _account_coins and _coin_request != ""
+		_coins.visible = not _coin_display.visible
+		if _coin_display.visible:
+			var balance := PlayerData.split_money(_account_balance)
+			for i in _denominations.size():
+				_denominations[i].text = str(balance[InventorySheet.COINS[i]])
 		if _account_coins and _coin_request == "":
 			_coins.text = "VAULT COINS: LOADING"
 		else:

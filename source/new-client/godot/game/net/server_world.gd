@@ -1149,6 +1149,7 @@ func _physics_body(delta: float) -> void:
 		var s: NpcState = st
 		var mv: Dictionary = _mover[st]
 		var speed := float(mv.speed)
+		s.server_speed_mps = speed * 0.025
 		if not s.alive:
 			continue
 		if s.ride_clip != "":

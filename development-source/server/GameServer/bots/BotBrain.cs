@@ -3230,6 +3230,12 @@ namespace DOL.AI.Brain
                         member.CurrentRegionID == bot.CurrentRegionID &&
                         bot.IsWithinRadius(member, GROUP_DEFENSE_ASSIST_RADIUS) && member.InCombat) == true;
                 bool traveling = bot.IsMoving || bot.IsReturningAfterRelease || bot.Group?.LivingLeader?.IsMoving == true;
+                if (bot.IsAutonomousWorldBot)
+                {
+                    // A cast and short route pauses stop movement briefly. Keep the travel anchor across those pauses.
+                    traveling = BotSongTwistPolicy.KeepWardenTravelAnchor(traveling, GameLoop.GameLoopTime,
+                        ref _wardenLastTravelTick);
+                }
                 eSpellType anchor = BotSongTwistPolicy.WardenAnchor(traveling, combat,
                     bot.Group?.MemberCount > 1, chants.Any(spell => spell.SpellType == eSpellType.Bladeturn));
                 // M7: a hired Warden's chant rows - in a fight (1), standing around (2), travelling (3)
@@ -3327,6 +3333,7 @@ namespace DOL.AI.Brain
             finally { bot.TargetObject = oldTarget; }
         }
 
+        private long _wardenLastTravelTick = -BotSongTwistPolicy.StayTravelingMilliseconds;
         private int _paladinChantId;
         private long _paladinChantSince;
 

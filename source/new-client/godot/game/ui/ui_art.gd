@@ -193,6 +193,16 @@ static func confirm(parent: Control, title: String, text: String, ok_text: Strin
 	return shade
 
 
+## The same granite frame as the in-game confirmation box, usable by a native dialog.
+static func granite_style() -> StyleBoxTexture:
+	var box := StyleBoxTexture.new()
+	box.texture = region("chatext", Rect2(0, 64, 512, 64))
+	for edge in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		box.set_texture_margin(edge, 12.0)
+		box.set_content_margin(edge, 12.0)
+	return box
+
+
 static func bar_style(state: int) -> StyleBox:
 	if not _tex.has("_bar"):
 		var img := Image.load_from_file(ProjectSettings.globalize_path("res://content/pregame/ui/small/misc_pieces_new.png"))

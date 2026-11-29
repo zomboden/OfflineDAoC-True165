@@ -129,6 +129,11 @@ static func _sheet(name: String) -> Texture2D:
 ## shift-I) to see summary information"). The lines follow the client's right-click mini delve (owner's screenshots:
 ## "Cloth Armor / Factor: 38 / Absorb: 0% / Con: 100%  Dur: 100% / Qua: 95%  Bon: 20%", weapons "Staff Weapon /
 ## Crush Damage / Dps: 16.5  Spd: 4.6 / ... / Two-Handed"). Hovering only names the item.
+static func armor_type_line(it: Dictionary) -> String:
+	var type := int(it.get("object_type", 0))
+	return "Armor type: " + String(OBJECT_TYPES[type]) if type >= 32 and type <= 38 else ""
+
+
 static func summary(it: Dictionary) -> Array:
 	if it.is_empty():
 		return []

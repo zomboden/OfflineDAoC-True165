@@ -893,7 +893,12 @@ func _process_view(delta: float, cam: Camera3D) -> void:
 			_clear_cast_glow.call_deferred()
 	if _died and state and state.alive:
 		_died = false                                 # (revived: it can die again)
-	if anim == null or _action_left > 0.0:
+	if anim == null:
+		return
+	var can_sync_run := state.mode == NpcState.Mode.WALK and not casting_spell and not _bow_hold and not seated and state.ride_clip == ""
+	if anim.speed_scale != 1.0 and (anim.current_animation != "run" or not can_sync_run):
+		anim.speed_scale = 1.0
+	if _action_left > 0.0:
 		return
 	if casting_spell:                                 # the cast's loop, held until the spell lands (cast_end)
 		if anim.current_animation != _cast_clips[1] and anim.has_animation(_cast_clips[1]):
@@ -943,6 +948,12 @@ func _process_view(delta: float, cam: Camera3D) -> void:
 			clip = "swim"                                  # swimming, still or moving (as you: Player)
 		if anim.has_animation(clip):
 			anim.play(clip, 0.2)
+	if anim.current_animation == "run" and can_sync_run and state.server_speed_mps > 0.0 and model is ClassicFigure:
+		var timing := (model as ClassicFigure).meta
+		var strides: Dictionary = timing.get("strides_units", {})
+		var lengths: Dictionary = timing.get("clip_seconds", {})
+		anim.speed_scale = Player.locomotion_rate(state.server_speed_mps, float(strides.get("run", 0.0)),
+			float(lengths.get("run", 0.0)))
 
 
 var _action_left := 0.0
@@ -1171,6 +1182,7 @@ func play_death(vocal := false, at_end := false) -> void:
 	casting_spell = false
 	_bow_hold = false
 	if anim and anim.has_animation("death"):
+		anim.speed_scale = 1.0
 		anim.play("death", 0.0 if at_end else 0.1)
 		if at_end:
 			anim.seek(anim.current_animation_length, true)
@@ -1233,6 +1245,7 @@ func _one_shot(clip: String) -> float:
 	clip = clip_for(clip)                                  # (a casting style: this model's own clip for it)
 	if anim == null or not anim.has_animation(clip):
 		return 0.6
+	anim.speed_scale = 1.0
 	anim.play(clip, 0.1)
 	anim.seek(0.0, true)
 	_action_left = anim.get_animation(clip).length

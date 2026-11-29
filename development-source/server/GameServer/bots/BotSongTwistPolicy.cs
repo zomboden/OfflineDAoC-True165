@@ -84,6 +84,13 @@ namespace DOL.GS
                 (!pending || IsMobileSong(living, requested));
         }
 
+        public static bool KeepWardenTravelAnchor(bool moving, long now, ref long lastMoving)
+        {
+            if (moving)
+                lastMoving = now;
+            return now - lastMoving < StayTravelingMilliseconds;
+        }
+
         public static eSpellType WardenAnchor(bool traveling, bool combat, bool grouped, bool hasBladeturn)
         {
             if (traveling && !combat) return eSpellType.SpeedEnhancement;

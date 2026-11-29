@@ -973,10 +973,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			cam_pitch = clampf(cam_pitch - dy * 0.004, -1.35, 0.6)
 		else:
 			cam_pitch = clampf(cam_pitch - dy * 0.004, -CAM_PITCH, CAM_PITCH)
-		if (rmb or (mouse_look and not lmb)) and not no_turn and not sitting:
+		if not dead and (rmb or (mouse_look and not lmb)) and not no_turn and not sitting:
 			char_yaw = cam_yaw                          # steering: the character follows the camera
 			_cam_offset = 0.0
-		elif (lmb or sitting) and not camera_follow:    # (seated: the camera orbits, the body stays - tester 0.3)
+		elif (lmb or sitting or dead) and not camera_follow:    # (seated: the camera orbits, the body stays - tester 0.3)
 			_cam_offset = wrapf(cam_yaw - char_yaw, -PI, PI)   # (the 1.64 camera: the panned angle stays)
 	elif event is InputEventMouseButton:
 		if event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
@@ -1139,7 +1139,7 @@ func _physics_step(delta: float) -> void:
 		_fly(delta, ahead, strafe, turn)
 		return
 
-	var pan := _act("pan_camera") or (sitting and turn != 0.0)   # seated: the turn keys turn the camera, not you
+	var pan := _act("pan_camera") or ((sitting or dead) and turn != 0.0)   # seated: the turn keys turn the camera, not you
 	if pan:                                           # Pan Camera held: the turn keys turn the camera around you
 		cam_yaw += turn * TURN_RATE * delta
 		turn = 0.0
@@ -1251,8 +1251,9 @@ func _animate(ahead: float, strafe: float, speed: float, delta: float) -> void:
 		target_offset = strafe * PI * 0.25
 	elif ahead == 0.0 and strafe != 0.0:
 		target_offset = -strafe * PI * 0.4
-	_body_offset = lerp_angle(_body_offset, target_offset, minf(1.0, delta * 10.0))
-	_apply_model_yaw()
+	if not dead:
+		_body_offset = lerp_angle(_body_offset, target_offset, minf(1.0, delta * 10.0))
+		_apply_model_yaw()
 	_action_left -= delta
 	var moving := ahead != 0.0 or strafe != 0.0
 	if casting_spell:
@@ -1298,7 +1299,8 @@ func _animate(ahead: float, strafe: float, speed: float, delta: float) -> void:
 		if speed == WALK_SPEED:
 			_play("walk", _sync("walk", "walk", speed))
 		else:
-			_play("run", _sync("run", "run", speed))
+			var run_mps := Vector2(velocity.x, velocity.z).length()
+			_play("run", _sync("run", "run", run_mps if run_mps > 0.0 else speed))
 	elif casting_spell:
 		_play(_cast_clips[1])
 	elif _bow_hold:
@@ -1471,8 +1473,10 @@ func _floor_below(p: Vector3, feet_before: float) -> float:
 
 ## Playback rate that makes a clip's feet match the ground: movement speed / (stride per cycle / cycle length).
 func _sync(clip: String, stride_key: String, speed_mps: float) -> float:
-	var stride := float(_strides.get(stride_key, 0.0))
-	var length := float(_clip_len.get(clip, 0.0))
+	return locomotion_rate(speed_mps, float(_strides.get(stride_key, 0.0)), float(_clip_len.get(clip, 0.0)))
+
+
+static func locomotion_rate(speed_mps: float, stride: float, length: float) -> float:
 	if stride <= 0.0 or length <= 0.0:
 		return 1.0
 	return clampf((speed_mps / 0.025) / (stride / length), 0.3, 3.0)

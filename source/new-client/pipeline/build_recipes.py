@@ -54,6 +54,7 @@ for codes, names in [
         PREFIX[c] = n
 ALL_PREFIXES = sorted(set(PREFIX.values()), key=len, reverse=True)
 SHIELD_SIZES = {1: 'Small', 2: 'Medium', 3: 'Large'}
+ARMOR_TYPES = {32: 'Cloth', 33: 'Leather', 34: 'Studded', 35: 'Chain', 36: 'Plate', 37: 'Reinforced', 38: 'Scale'}
 
 # 1.65 recipes that can never be made (owner 2026-11-06 via the server chat): metalworking's tempered metal studs /
 # wire / strapping / scales need the old components 1.65 retired, so nothing in a 1.65 world produces them; the server
@@ -110,6 +111,8 @@ def main():
             size = SHIELD_SIZES.get(max(1, info['shield_size'] or 0))
             if size:
                 entry['shield_size'] = size
+        if info.get('object_type') in ARMOR_TYPES:
+            entry['armor_label'] = ARMOR_TYPES[info['object_type']]
         if 0 < int(info.get('object_type', 0)) < 32:
             entry['hand_label'] = {0: 'Main hand', 1: 'Two-handed', 2: 'Either hand'}.get(info.get('hand'), '')
         return entry
@@ -240,7 +243,7 @@ def main():
                         new = fresh.get(entry['id'])
                         if new is None:
                             continue  # retain installed entries absent from this source snapshot
-                        for key in ('model', 'bonus_name', 'bonus_value', 'hand_label', 'shield_size'):
+                        for key in ('model', 'bonus_name', 'bonus_value', 'hand_label', 'shield_size', 'armor_label'):
                             if key in new:
                                 entry[key] = new[key]
                         if 'bonus_name' in new:

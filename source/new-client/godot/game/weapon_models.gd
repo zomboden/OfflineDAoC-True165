@@ -176,10 +176,10 @@ static func dye(w: Node3D, color: int) -> void:
 static var _dyed := {}
 
 
-static func dyed_material(m: Material, c: Color) -> Material:
+static func dyed_material(m: Material, c: Color, matte_armor := false) -> Material:
 	if m == null or c == Color.WHITE:
 		return null
-	var key := "%d|%s" % [m.get_instance_id(), c.to_html()]
+	var key := "%d|%s|%s" % [m.get_instance_id(), c.to_html(), str(matte_armor)]
 	if _dyed.has(key) and is_instance_valid(_dyed[key]):
 		return _dyed[key]
 	var d: Material = null
@@ -190,7 +190,11 @@ static func dyed_material(m: Material, c: Color) -> Material:
 		(d as ShaderMaterial).set_shader_parameter("tint", Color(base.r * c.r, base.g * c.g, base.b * c.b))
 	elif m is BaseMaterial3D:
 		d = (m as BaseMaterial3D).duplicate() as BaseMaterial3D
-		(d as BaseMaterial3D).albedo_color = (d as BaseMaterial3D).albedo_color * c
+		var armor := d as BaseMaterial3D
+		armor.albedo_color *= c
+		if matte_armor:
+			armor.roughness = 0.85
+			armor.metallic_specular = 0.0
 	if d:
 		_dyed[key] = d
 	return d

@@ -54,6 +54,7 @@ var last_swing_on: Variant = "player"       # whom that last swing was at ("play
 var path_i := 0                            # its patrol: the point it walks to, the direction (back and forth), the wait
 var path_dir := 1
 var path_wait := 0.0
+var server_speed_mps := 0.0                  # packet speed for race-figure locomotion
 var running := false                        # moving at run speed out of a fight (patrols) - the view plays "run"
 var seen_at := 0                            # when the server last sent it (ticks ms; ServerWorld drops it when stale)
 var prep_since := 0                         # when its view began waiting for its files (ticks ms; 0 = not waiting)

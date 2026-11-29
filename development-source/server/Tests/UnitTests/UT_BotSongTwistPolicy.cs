@@ -22,6 +22,18 @@ namespace DOL.UnitTests
             eCharacterClass characterClass, eSpellType type, bool allowed) =>
             Assert.That(BotSongTwistPolicy.IsCompanionTravelSong(characterClass, type), Is.EqualTo(allowed));
 
+        [Test]
+        public void WardenHoldsTravelChantAcrossCastStopButLetsCombatAndLongStopsWin()
+        {
+            long lastMoving = -BotSongTwistPolicy.StayTravelingMilliseconds;
+            Assert.That(BotSongTwistPolicy.KeepWardenTravelAnchor(false, 0, ref lastMoving), Is.False);
+            Assert.That(BotSongTwistPolicy.KeepWardenTravelAnchor(true, 1000, ref lastMoving), Is.True);
+            bool traveling = BotSongTwistPolicy.KeepWardenTravelAnchor(false, 4100, ref lastMoving);
+            Assert.That(BotSongTwistPolicy.WardenAnchor(traveling, false, true, true), Is.EqualTo(eSpellType.SpeedEnhancement));
+            Assert.That(BotSongTwistPolicy.WardenAnchor(traveling, true, true, true), Is.EqualTo(eSpellType.Bladeturn));
+            Assert.That(BotSongTwistPolicy.KeepWardenTravelAnchor(false, 6000, ref lastMoving), Is.False);
+        }
+
         [Test] public void SkaldKeepsSpeedUntilReuseExpiresThenReturnsImmediatelyAfterSecondary()
         {
             Assert.That(BotSongTwistPolicy.Choose(3608, 3608,

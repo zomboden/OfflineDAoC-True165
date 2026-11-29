@@ -1141,6 +1141,8 @@ func _show_recipe() -> void:
 	var lines := []
 	if String(selected.get("shield_size", "")) != "":
 		lines.append("Shield size: [b]%s[/b]" % String(selected.shield_size))
+	elif String(selected.get("armor_label", "")) != "":
+		lines.append("Armor type: [b]%s[/b]" % String(selected.armor_label))
 	elif String(selected.get("hand_label", "")) != "":
 		lines.append("Weapon use: [b]%s[/b]" % String(selected.hand_label))
 	if con >= 3:

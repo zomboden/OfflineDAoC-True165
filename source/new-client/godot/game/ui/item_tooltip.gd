@@ -28,6 +28,9 @@ static func make(it: Dictionary) -> Control:
 			var sbox := DelveBox.new()
 			sbox.add_theme_constant_override("separation", -1)
 			sbox.add_child(_line(String(d.caption), con_color(int(it.get("level", 0)), PlayerData.level)))
+			var armor := ItemDb.armor_type_line(it)
+			if armor != "" and not d.lines.any(func(line): return String(line).strip_edges().to_lower().begins_with("armor type:")):
+				sbox.add_child(_line(armor, UiArt.CREAM))
 			for l in d.lines:
 				if String(l).strip_edges() != "":
 					sbox.add_child(_line(String(l), UiArt.CREAM))
