@@ -10,6 +10,12 @@ namespace DOL.GS.PacketHandler.Client.v168
 
 		protected override void HandlePacketInternal(GameClient client, GSPacketIn packet)
 		{
+			// A queued roster refresh can arrive after a fast character switch. An active
+			// player must keep its world state so ClientService continues sending NPCs.
+			if (client.Player?.ObjectState == GameObject.eObjectState.Active
+				&& client.ClientState is GameClient.eClientState.WorldEnter or GameClient.eClientState.Playing)
+				return;
+
 			// This actually prevents 1124 from entering the game. Should it be > instead of >=?
 			if (client.Version >= GameClient.eClientVersion.Version1124) // 1124 support
 			{

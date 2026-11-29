@@ -4,7 +4,8 @@ The newest version is first.
 
 ## 1.1 (coming next)
 
-- Account Vault coin dialogs use the classic granite theme. The balance uses the inventory's five coin icons and counts.
+- Account Vault Keepers show a dedicated five-coin balance panel and matching granite deposit and withdrawal dialogs.
+- Fast character switches no longer let a delayed character-list refresh interrupt the new session's NPC updates.
 - Crafting details, hover tooltips, and right-click item details identify the armor type.
 - Dragging to rotate the camera while dead keeps the corpse facing the same direction.
 - Classic player and gamebot run animations use the same race-specific timing at equal movement speeds.

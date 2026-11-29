@@ -68,8 +68,12 @@ func build() -> void:
 
 ## The vault's coins (CUSTOM, owner 2026-10-09: the 1.65 vault held objects only): a strip under the window with what
 ## the vault holds and DEPOSIT / WITHDRAW, each asking how much (platinum / gold / silver / copper).
-var _coins: Label
-var _coin_display: Control
+const COIN_NAMES := ["Mithril", "Platinum", "Gold", "Silver", "Copper"]
+const COIN_VALUES := [10000000000, 10000000, 10000, 100, 1]
+
+var _coin_strip: Panel
+var _coin_status: Label
+var _coin_display: HBoxContainer
 var _denominations: Array[Label] = []
 var _deposit: Button
 var _withdraw: Button
@@ -78,47 +82,62 @@ var _account_coins := false
 var _account_balance := 0
 var _coin_request := ""
 var _coin_pending := false
-var _coin_dialog: ConfirmationDialog
+var _coin_dialog: Control
 
 
 func _build_coins() -> void:
-	var strip := Panel.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.07, 0.065, 0.06, 0.95)
-	sb.border_color = UiArt.GOLD.darkened(0.35)
-	sb.set_border_width_all(1)
-	strip.add_theme_stylebox_override("panel", sb)
-	strip.position = Vector2(4, 402)
-	strip.size = Vector2(216, 38)
-	add_child(strip)
-	_coins = UiArt.label("", 8, UiArt.CREAM)
-	_coins.position = Vector2(6, 3)
-	_coins.size = Vector2(204, 12)
-	_coins.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	strip.add_child(_coins)
-	# The backpack artwork already contains all five coins and their denomination letters.
-	_coin_display = UiArt.picture("old_pperdoll", Rect2(0, 418, 200, 27))
-	_coin_display.position = Vector2(8, 2)
-	_coin_display.hide()
-	strip.add_child(_coin_display)
-	for i in InventorySheet.COINS.size():
-		var count := UiArt.label("0", 8, UiArt.CREAM)
-		count.position = Vector2(InventorySheet.LETTER_X[i] + 9, 15)
-		count.size = Vector2(28, 11)
-		count.tooltip_text = InventorySheet.COINS[i].capitalize()
+	_coin_strip = Panel.new()
+	_coin_strip.add_theme_stylebox_override("panel", UiArt.granite_style())
+	_coin_strip.position = Vector2(4, 426)
+	_coin_strip.size = Vector2(216, 74)
+	_coin_strip.hide()
+	add_child(_coin_strip)
+	_coin_strip.add_child(_coin_label("Vault balance", Rect2(7, 5, 202, 12), 10, UiArt.GOLD_HI))
+	var rule := ColorRect.new()
+	rule.color = UiArt.GOLD.darkened(0.5)
+	rule.position = Vector2(10, 18)
+	rule.size = Vector2(196, 1)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_coin_strip.add_child(rule)
+	_coin_status = _coin_label("Loading balance…", Rect2(7, 22, 202, 25), 9, UiArt.CREAM)
+	_coin_strip.add_child(_coin_status)
+	_coin_display = HBoxContainer.new()
+	_coin_display.add_theme_constant_override("separation", 0)
+	_coin_display.position = Vector2(8, 22)
+	_coin_display.size = Vector2(200, 27)
+	_coin_display.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_coin_strip.add_child(_coin_display)
+	for denomination in COIN_NAMES:
+		var column := VBoxContainer.new()
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		column.add_theme_constant_override("separation", 1)
+		_coin_display.add_child(column)
+		var caption := _coin_label(denomination, Rect2(), 8, UiArt.GOLD)
+		column.add_child(caption)
+		var count := _coin_label("0", Rect2(), 10, UiArt.CREAM)
+		count.clip_text = true
+		count.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		count.mouse_filter = Control.MOUSE_FILTER_PASS
-		_coin_display.add_child(count)
+		column.add_child(count)
 		_denominations.append(count)
-	var dep := UiArt.button("Deposit", Vector2(96, 16), 9)
-	dep.position = Vector2(6, 18)
-	dep.pressed.connect(func(): _ask_amount(true))
-	strip.add_child(dep)
-	var wd := UiArt.button("Withdraw", Vector2(96, 16), 9)
-	wd.position = Vector2(114, 18)
-	wd.pressed.connect(func(): _ask_amount(false))
-	strip.add_child(wd)
-	_deposit = dep
-	_withdraw = wd
+	_deposit = UiArt.button("Deposit", Vector2(96, 17), 9)
+	_deposit.position = Vector2(9, 51)
+	_deposit.pressed.connect(func(): _ask_amount(true))
+	_coin_strip.add_child(_deposit)
+	_withdraw = UiArt.button("Withdraw", Vector2(96, 17), 9)
+	_withdraw.position = Vector2(111, 51)
+	_withdraw.pressed.connect(func(): _ask_amount(false))
+	_coin_strip.add_child(_withdraw)
+
+
+func _coin_label(caption: String, bounds: Rect2, font_size: int, color: Color) -> Label:
+	var label := UiArt.label(caption, font_size, color)
+	label.position = bounds.position
+	label.size = bounds.size
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return label
 
 
 func _ask_amount(deposit: bool) -> void:
@@ -167,71 +186,112 @@ func _ask_account_amount(deposit: bool) -> void:
 	var have := PlayerData.total_copper() if deposit else _account_balance
 	if have <= 0:
 		return
-	var d := ConfirmationDialog.new()
-	_coin_dialog = d
-	d.title = "Deposit coins" if deposit else "Withdraw coins"
-	d.ok_button_text = "DEPOSIT" if deposit else "WITHDRAW"
-	d.cancel_button_text = "CANCEL"
-	var skin := Theme.new()
-	skin.default_font = UiArt.font()
-	skin.default_font_size = 16
-	skin.set_stylebox("embedded_border", "Window", UiArt.granite_style())
-	skin.set_stylebox("panel", "AcceptDialog", UiArt.granite_style())
-	skin.set_color("title_color", "Window", UiArt.GOLD_HI)
-	skin.set_color("font_color", "Label", UiArt.CREAM)
-	skin.set_color("font_color", "Button", UiArt.CREAM)
-	skin.set_color("font_color", "LineEdit", UiArt.CREAM)
-	var input_style := StyleBoxFlat.new()
-	input_style.bg_color = Color(0.08, 0.07, 0.06)
-	input_style.border_color = UiArt.GOLD.darkened(0.4)
-	input_style.set_border_width_all(1)
-	skin.set_stylebox("normal", "LineEdit", input_style)
-	var button_states := {"normal": 0, "hover": 1, "pressed": 2, "disabled": 3}
-	for button_state in button_states:
-		skin.set_stylebox(button_state, "Button", UiArt.bar_style(button_states[button_state]))
-	d.theme = skin
-	var box := VBoxContainer.new()
-	var info := Label.new()
-	info.text = ("You carry %s." if deposit else "Your vault holds %s.") % PlayerData.money_string(have)
-	box.add_child(info)
-	var row := HBoxContainer.new()
-	var fields: Array[SpinBox] = []
-	var names := ["mithril", "platinum", "gold", "silver", "copper"]
-	var values := [10000000000, 10000000, 10000, 100, 1]
-	var split := PlayerData.split_money(have)
-	for i in names.size():
-		var column := VBoxContainer.new()
-		var name_label := UiArt.label(String(names[i]), 12, UiArt.GOLD_HI)
-		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		column.add_child(name_label)
-		var sp := SpinBox.new()
-		sp.max_value = 999 if i < 3 else 99
-		sp.custom_minimum_size.x = 70
-		column.add_child(sp)
-		row.add_child(column)
-		fields.append(sp)
-	box.add_child(row)
-	var all := UiArt.button("All", Vector2(84, 20), 12)
-	all.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	all.pressed.connect(func():
-		for i in names.size():
-			fields[i].value = int(split[names[i]]))
-	box.add_child(all)
-	d.add_child(box)
-	d.confirmed.connect(func():
+	var host := get_parent_control()
+	var overlay := ColorRect.new()
+	_coin_dialog = overlay
+	overlay.color = Color(0, 0, 0, 0.35)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	host.add_child(overlay)
+	var panel := Panel.new()
+	panel.add_theme_stylebox_override("panel", UiArt.granite_style())
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	panel.offset_left = -164
+	panel.offset_right = 164
+	panel.offset_top = -77
+	panel.offset_bottom = 77
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.add_child(panel)
+	var action := "Deposit" if deposit else "Withdraw"
+	panel.add_child(_coin_label(action + " coins", Rect2(12, 9, 304, 16), 11, UiArt.GOLD_HI))
+	var available := ("On hand  ·  " if deposit else "In vault  ·  ") + PlayerData.money_string(have)
+	panel.add_child(_coin_label(available, Rect2(12, 27, 304, 15), 10, UiArt.CREAM))
+	var fields: Array[LineEdit] = []
+	for i in COIN_NAMES.size():
+		var x := 15.0 + i * 60.0
+		panel.add_child(_coin_label(COIN_NAMES[i], Rect2(x, 49, 56, 13), 9, UiArt.GOLD))
+		var field := LineEdit.new()
+		field.name = COIN_NAMES[i]
+		field.placeholder_text = "0"
+		field.max_length = 9 if i == 0 else (3 if i < 3 else 2)
+		field.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		field.add_theme_font_override("font", UiArt.font())
+		field.add_theme_font_size_override("font_size", 10)
+		field.add_theme_color_override("font_color", UiArt.CREAM)
+		field.add_theme_color_override("font_placeholder_color", UiArt.CREAM.darkened(0.28))
+		var well := StyleBoxFlat.new()
+		well.bg_color = Color(0.055, 0.048, 0.041)
+		well.border_color = UiArt.GOLD.darkened(0.46)
+		well.set_border_width_all(1)
+		field.add_theme_stylebox_override("normal", well)
+		var focused := well.duplicate() as StyleBoxFlat
+		focused.bg_color = Color.TRANSPARENT
+		focused.border_color = UiArt.GOLD_HI
+		field.add_theme_stylebox_override("focus", focused)
+		panel.add_child(field)
+		field.position = Vector2(x, 64)
+		field.size = Vector2(56, 20)
+		fields.append(field)
+	var feedback := _coin_label("", Rect2(12, 91, 304, 13), 9, Color(1.0, 0.65, 0.49))
+	panel.add_child(feedback)
+	var all := UiArt.button("Use all", Vector2(92, 19), 10)
+	var apply := UiArt.button(action, Vector2(92, 19), 10)
+	var cancel := UiArt.button("Cancel", Vector2(92, 19), 10)
+	for button in [all, apply, cancel]:
+		panel.add_child(button)
+	all.position = Vector2(18, 114)
+	apply.position = Vector2(118, 114)
+	cancel.position = Vector2(218, 114)
+	var current_amount := func() -> int:
 		var amount := 0
 		for i in fields.size():
-			fields[i].apply()
-			amount += int(fields[i].value) * int(values[i])
-		if amount > 0 and amount <= have:
-			_send_account_coins(deposit, amount)
-		elif amount > have:
-			PlayerData.message.emit("Enter an amount no larger than the available balance.", "error")
-		d.queue_free())
-	d.canceled.connect(d.queue_free)
-	get_tree().root.add_child(d)
-	d.popup_centered()
-	fields[2].get_line_edit().grab_focus()
+			var value := fields[i].text.strip_edges()
+			if value.is_empty():
+				continue
+			if not value.is_valid_int():
+				return -1
+			if value.begins_with("-") or value.begins_with("+"):
+				return -1
+			var units := int(COIN_VALUES[i])
+			@warning_ignore("integer_division")
+			if int(value) > (9223372036854775807 - amount) / units:
+				return -1
+			amount += int(value) * units
+		return amount
+	var update_amount := func():
+		var amount: int = current_amount.call()
+		var balance := PlayerData.total_copper() if deposit else _account_balance
+		feedback.text = "USE WHOLE COIN AMOUNTS" if amount < 0 else ("AMOUNT EXCEEDS BALANCE" if amount > balance else "")
+		apply.disabled = amount <= 0 or amount > balance or _coin_pending or _coin_request == ""
+	var submit := func():
+		update_amount.call()
+		if not apply.disabled:
+			overlay.queue_free()
+			_send_account_coins(deposit, current_amount.call())
+	all.pressed.connect(func():
+		var balance := PlayerData.total_copper() if deposit else _account_balance
+		var split := PlayerData.split_money(balance)
+		for i in COIN_NAMES.size():
+			var part := int(split[COIN_NAMES[i].to_lower()])
+			fields[i].text = str(part) if part else ""
+		update_amount.call())
+	apply.pressed.connect(submit)
+	cancel.pressed.connect(overlay.queue_free)
+	overlay.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.pressed and not panel.get_rect().has_point(event.position):
+			overlay.queue_free()
+		elif event.is_action_pressed("ui_cancel"):
+			overlay.queue_free()
+		overlay.accept_event())
+	for field in fields:
+		field.text_changed.connect(func(_value: String): update_amount.call())
+		field.text_submitted.connect(func(_value: String): submit.call())
+		field.gui_input.connect(func(event: InputEvent):
+			if event.is_action_pressed("ui_cancel"):
+				overlay.queue_free()
+				field.accept_event())
+	update_amount.call()
+	fields[2].grab_focus()
 
 
 func _set_account_coins(request: String, balance: int) -> void:
@@ -280,14 +340,9 @@ func open_range(title: String, first: int, count: int) -> void:
 	_coin_request = ""
 	_coin_pending = false
 	_account_balance = 0
-	var strip := _coins.get_parent() as Control
-	strip.visible = _account_coins
-	strip.position.y = 426 if _account_coins else 402
-	strip.size.y = 53 if _account_coins else 38
-	_deposit.position.y = 32 if _account_coins else 18
-	_withdraw.position.y = _deposit.position.y
+	_coin_strip.visible = _account_coins
 	_acct.visible = from_keeper
-	size.y = maxf(_vault_height, 481.0 if _account_coins else (424.0 if from_keeper else _vault_height))
+	size.y = maxf(_vault_height, 502.0 if _account_coins else (424.0 if from_keeper else _vault_height))
 	open_for(title)
 
 
@@ -307,21 +362,19 @@ func show_page(p: int) -> void:
 func refresh() -> void:
 	if not visible:
 		return
-	if _coins:
-		_coin_display.visible = _account_coins and _coin_request != ""
-		_coins.visible = not _coin_display.visible
-		if _coin_display.visible:
+	if _coin_strip:
+		var ready_to_transfer := _account_coins and _coin_request != ""
+		_coin_display.visible = ready_to_transfer
+		_coin_status.visible = not ready_to_transfer
+		if ready_to_transfer:
 			var balance := PlayerData.split_money(_account_balance)
 			for i in _denominations.size():
-				_denominations[i].text = str(balance[InventorySheet.COINS[i]])
-		if _account_coins and _coin_request == "":
-			_coins.text = "VAULT COINS: LOADING"
-		else:
-			var balance := _account_balance if _account_coins else PlayerData.vault_copper
-			_coins.text = "VAULT COINS: " + PlayerData.money_string(balance).to_upper()
-		var locked := _account_coins and (_coin_request == "" or _coin_pending)
-		_deposit.disabled = locked or (_account_coins and PlayerData.total_copper() <= 0)
-		_withdraw.disabled = locked or (_account_coins and _account_balance <= 0)
+				var count := _denominations[i]
+				count.text = str(balance[COIN_NAMES[i].to_lower()])
+				count.tooltip_text = "%s %s" % [count.text, COIN_NAMES[i].to_lower()]
+		var locked := not ready_to_transfer or _coin_pending
+		_deposit.disabled = locked or PlayerData.total_copper() <= 0
+		_withdraw.disabled = locked or _account_balance <= 0
 	for r in _rows:
 		(r as VaultRow).refresh()
 

@@ -285,7 +285,7 @@ func request_characters(realm: String) -> void:
 
 
 func _pump() -> void:
-	if _asking != "" or _want.is_empty():
+	if _entering or playing or _asking != "" or _want.is_empty():
 		return
 	_asking = String(_want.pop_front())
 	client.call("RequestCharacters", int(REALM_IDS.get(_asking, 0)))
@@ -922,7 +922,7 @@ func _on_world_inner(kind: String, d: Dictionary) -> void:
 				# and again once the server has saved you: it sends Quit before it saves (QuitTimer.Quit), so the
 				# first lists can still hold the old level (owner 2026-10-14: a level 2 showed level 1)
 				get_tree().create_timer(2.5).timeout.connect(func():
-					if logged and not playing:
+					if logged and not _entering and not playing:
 						for r in ["alb", "mid", "hib"]:
 							request_characters(r))
 				get_tree().change_scene_to_file(Pregame164.scene())
