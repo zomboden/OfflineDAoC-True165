@@ -4,6 +4,7 @@ The newest version is first.
 
 ## 1.2 (coming next)
 
+- RvR deaths of gamebots announce who killed them. Other characters' death messages have their own **Others' Death** chat filter.
 - Dead companions stay selected so players can cast resurrection spells on them.
 - Bard companions on Automatic use the existing Support stance for songs, crowd control, and healing. Select Melee to have them join melee combat.
 - Autonomous Wardens keep their speed chant through brief route pauses and switch to their combat chant when they engage.

@@ -16,13 +16,13 @@ const TYPES := [
 	["say", "SAY"], ["send", "TELLS (/SEND)"], ["group", "GROUP"], ["guild", "GUILD"], ["officer", "OFFICER"],
 	["alliance", "ALLIANCE"], ["broadcast", "BROADCAST"], ["emote", "EMOTES"], ["advice", "ADVICE"],
 	["chatgroup", "CHAT GROUP"], ["help", "HELP / COMMANDS"], ["system", "SYSTEM MESSAGES"], ["combat", "YOUR COMBAT"],
-	["combat_others", "OTHERS' COMBAT"], ["damage_taken", "DAMAGE TAKEN"], ["spells", "SPELLS"],
+	["combat_others", "OTHERS' COMBAT"], ["death_others", "OTHERS' DEATH"], ["damage_taken", "DAMAGE TAKEN"], ["spells", "SPELLS"],
 	["resists", "RESISTS CHANGED"], ["loot", "LOOT / MONEY"], ["merchant", "MERCHANTS / TRADE"], ["error", "ERRORS"],
 	["npc", "NPC SPEECH"]]
 const DEFAULTS := {
 	"main": ["say", "send", "group", "guild", "officer", "alliance", "broadcast", "emote", "advice", "chatgroup", "help",
 			"npc"],
-	"combat": ["system", "combat", "combat_others", "damage_taken", "spells", "resists", "loot", "merchant", "error"]}
+	"combat": ["system", "combat", "combat_others", "death_others", "damage_taken", "spells", "resists", "loot", "merchant", "error"]}
 const COLORS := {"system": Color(0.95, 0.9, 0.6), "say": Color(1, 1, 1), "help": Color(0.6, 0.85, 1.0),
 		"error": Color(1.0, 0.5, 0.4), "loot": Color(0.6, 1.0, 0.6), "send": Color(0.95, 0.6, 1.0),
 		"group": Color(0.55, 0.85, 1.0), "guild": Color(0.5, 1.0, 0.5), "emote": Color(1.0, 0.85, 0.6),
@@ -86,7 +86,7 @@ func build() -> void:
 	max_size = Vector2(900, 480)
 	var cfg := ConfigFile.new()
 	cfg.load(UiArt.settings_path)
-	types = cfg.get_value("chat_" + window_id, "types", (DEFAULTS[role] as Array).duplicate())
+	types = saved_types(cfg, window_id, role)
 	_log = RichTextLabel.new()
 	_log.scroll_following = true
 	_log.bbcode_enabled = true
@@ -132,11 +132,21 @@ func _layout() -> void:
 		_input.size = Vector2(size.x - 20, 15)
 
 
+static func saved_types(cfg: ConfigFile, id: String, box_role: String) -> Array:
+	var section := "chat_" + id
+	var selected: Array = cfg.get_value(section, "types", (DEFAULTS[box_role] as Array).duplicate()).duplicate()
+	# In older saves, Others' Combat controlled these packets too.
+	if not cfg.has_section_key(section, "separate_death_filter") and "combat_others" in selected and not "death_others" in selected:
+		selected.append("death_others")
+	return selected
+
+
 func set_types(t: Array) -> void:
 	types = t
 	var cfg := ConfigFile.new()
 	cfg.load(UiArt.settings_path)
 	cfg.set_value("chat_" + window_id, "types", types)
+	cfg.set_value("chat_" + window_id, "separate_death_filter", true)
 	cfg.save(UiArt.settings_path)
 
 
