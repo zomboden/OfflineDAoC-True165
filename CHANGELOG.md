@@ -4,6 +4,7 @@ The newest version is first.
 
 ## 1.2 (coming next)
 
+- Bard companions on Automatic use the existing Support stance for songs, crowd control, and healing. Select Melee to have them join melee combat.
 - Autonomous Wardens keep their speed chant through brief route pauses and switch to their combat chant when they engage.
 - Gamebots walk to separate standing spots inside the Albion, Midgard and Hibernia Realm Exchanges before trading. The space immediately around each broker stays clear.
 

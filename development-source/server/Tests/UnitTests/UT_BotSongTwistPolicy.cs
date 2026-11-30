@@ -7,6 +7,19 @@ namespace DOL.UnitTests
     [TestFixture]
     public class UT_BotSongTwistPolicy
     {
+        [TestCase(eCharacterClass.Bard, true, true)]
+        [TestCase(eCharacterClass.Bard, false, false)]
+        [TestCase(eCharacterClass.Minstrel, true, false)]
+        [TestCase(eCharacterClass.Skald, true, false)]
+        public void OnlyBardCompanionsDefaultToPerformerSupport(
+            eCharacterClass characterClass, bool isPlayerCompanion, bool automaticUsesSupport)
+        {
+            Assert.That(CompanionOptions165.UsesPerformerSupport(characterClass, 0, isPlayerCompanion),
+                Is.EqualTo(automaticUsesSupport));
+            Assert.That(CompanionOptions165.UsesPerformerSupport(characterClass, 1, isPlayerCompanion), Is.True);
+            Assert.That(CompanionOptions165.UsesPerformerSupport(characterClass, 2, isPlayerCompanion), Is.False);
+        }
+
         [TestCase(eCharacterClass.Bard, eSpellType.SpeedEnhancement, true)]
         [TestCase(eCharacterClass.Bard, eSpellType.EnduranceRegenBuff, true)]
         [TestCase(eCharacterClass.Bard, eSpellType.PowerRegenBuff, false)]

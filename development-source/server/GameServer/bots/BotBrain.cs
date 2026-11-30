@@ -920,8 +920,10 @@ namespace DOL.AI.Brain
             (BotBody.BotSpec?.SpecType == eSpecType.SmiteCleric ||
              BotCasterPriority.SmiteSpecced(BotBody.GetBaseSpecLevel(Specs.Smite), BotBody.GetBaseSpecLevel(Specs.Rejuvenation)));
 
-        /// <summary>A hired Bard, Minstrel or Skald whose player chose "Support": songs and spells from the back, no melee.</summary>
-        private bool PerformerStaysBack => IsClassicSongClass(BotBody) && CompanionOptions165.Choice(BotBody, "perform") == 1;
+        /// <summary>The existing performer Support stance, also used by Bard companions on Automatic.</summary>
+        private bool PerformerStaysBack => IsClassicSongClass(BotBody) &&
+            CompanionOptions165.UsesPerformerSupport((eCharacterClass)BotBody.CharacterClass.ID,
+                CompanionOptions165.Choice(BotBody, "perform"), BotBody.IsPlayerCompanion);
 
         /// <summary>... or "Melee": it fights in melee even where it would otherwise keep its distance.</summary>
         private bool PerformerMelees => IsClassicSongClass(BotBody) && CompanionOptions165.Choice(BotBody, "perform") == 2;

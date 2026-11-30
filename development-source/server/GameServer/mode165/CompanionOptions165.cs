@@ -226,6 +226,9 @@ namespace DOL.GS
         public static int Choice(GameBot bot, string key) =>
             Get(bot, key) is { } v && int.TryParse(v, out int i) ? i : 0;
 
+        public static bool UsesPerformerSupport(eCharacterClass characterClass, int fightChoice, bool isPlayerCompanion) =>
+            fightChoice == 1 || fightChoice == 0 && characterClass == eCharacterClass.Bard && isPlayerCompanion;
+
         /// <summary>Only hired companions have an owner setting. Unset and Off both mean no focus shield.</summary>
         public static bool PetFocusShieldEnabled(GameBot bot) =>
             HiredCompanions165.HiredRecord(bot) is not { } hired ||
@@ -520,8 +523,11 @@ namespace DOL.GS
             {
                 if (!option.Applies(bot))
                     continue;
+                List<string> names = [option.Caption, .. option.Choices];
+                if (option.Kind == KindPerform && cls == eCharacterClass.Bard)
+                    names[1] = "Automatic (support)";
                 rows.Add(new Row(option.Kind, 0, Math.Clamp(Choice(bot, option.Key), 0, option.Choices.Length - 1),
-                    [option.Caption, .. option.Choices], 0, 0));
+                    names, 0, 0));
                 // under "Debuff before nuking": one row per debuff it knows (its best rank), slot = its place in the list;
                 // names[0] is the debuff's name (the caption), Ids[0] its spell for the tooltip
                 if (option.Kind == KindDebuff)
