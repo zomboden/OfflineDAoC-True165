@@ -586,8 +586,8 @@ func update_views(max_build: int) -> void:
 		_retarget = null                                   # it died (no target on a corpse) or went out of sight
 		if target == null:                                 # while drawn again: let go, as for a view
 			clear_target()
-	if target and is_instance_valid(target) and not target.state.alive:
-		clear_target()                                     # it died: no target on a corpse (owner's old client)
+	if target and is_instance_valid(target) and not (target.state.alive or target.rez_target()):
+		clear_target()                                     # Keep a dead companion selected for resurrection.
 	if target and is_instance_valid(target):
 		PlayerData.target["con_color"] = target.con_color(PlayerData.level)
 		# its health now, whoever hurt it (owner 2026-10-11: a monster a gamebot fought stayed full on the target bar)
