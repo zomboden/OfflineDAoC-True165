@@ -9,15 +9,12 @@ func _initialize() -> void:
 	for packet_type in [0x16, 0x20, 0x21, 0x22]:
 		passed = passed and server_world.CHAT_KINDS[packet_type] == "death_others"
 
-	var cfg := ConfigFile.new()
-	passed = passed and "death_others" in chat_window.saved_types(cfg, "combat", "combat")
-	passed = passed and "death_others" not in chat_window.saved_types(cfg, "main", "main")
-	cfg.set_value("chat_combat", "types", ["combat_others"])
-	passed = passed and "death_others" in chat_window.saved_types(cfg, "combat", "combat")
-	cfg.set_value("chat_combat", "separate_death_filter", true)
-	passed = passed and "death_others" not in chat_window.saved_types(cfg, "combat", "combat")
-	cfg.erase_section_key("chat_combat", "separate_death_filter")
-	cfg.set_value("chat_combat", "types", ["system"])
-	passed = passed and "death_others" not in chat_window.saved_types(cfg, "combat", "combat")
+	for role in ["combat", "main"]:
+		var cfg := ConfigFile.new()
+		passed = passed and "death_others" not in chat_window.saved_types(cfg, role, role)
+		cfg.set_value("chat_" + role, "types", ["combat_others"])
+		passed = passed and chat_window.saved_types(cfg, role, role) == ["combat_others"]
+		cfg.set_value("chat_" + role, "types", ["death_others"])
+		passed = passed and chat_window.saved_types(cfg, role, role) == ["death_others"]
 	print("[death chat] ", "PASS" if passed else "FAIL")
 	quit(0 if passed else 1)
