@@ -2,6 +2,11 @@
 
 The newest version is first.
 
+## 1.2 (coming next)
+
+- Autonomous Wardens keep their speed chant through brief route pauses and switch to their combat chant when they engage.
+- Gamebots walk to separate standing spots inside the Albion, Midgard and Hibernia Realm Exchanges before trading. The space immediately around each broker stays clear.
+
 ## 1.1
 
 - Account Vault Keepers show a dedicated five-coin balance panel and matching granite deposit and withdrawal dialogs.

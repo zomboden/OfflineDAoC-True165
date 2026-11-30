@@ -1222,7 +1222,16 @@ namespace DOL.GS
 
             int distance = Distance(bot.X, bot.Y, destination.X, destination.Y);
             int interactionRadius = Math.Max(32, GS.ServerProperties.Properties.WORLD_PICKUP_DISTANCE);
-            if (!bot.IsWithinRadius(_serviceNpc, interactionRadius))
+            bool approachingExchange = _serviceNpc is RealmExchangeBroker && distance <= 1_200;
+            if (approachingExchange && !ApproachExchangeBroker(bot, (RealmExchangeBroker)_serviceNpc, interactionRadius))
+            {
+                if (_serviceNpc != null)
+                    SetStatus(bot, $"Approaching {_serviceNpc.Name}", "Use the Realm Exchange",
+                        "Walking to a clear spot inside the exchange", _serviceNpc.Name, destination.ZoneName);
+                return true;
+            }
+
+            if (!approachingExchange && !bot.IsWithinRadius(_serviceNpc, interactionRadius))
             {
                 Vector3 rawPoint = new(destination.X, destination.Y, destination.Z);
                 Vector3 point = rawPoint;
@@ -1300,11 +1309,10 @@ namespace DOL.GS
                 return true;
             }
 
-            // GitHub #48: every merchant (stable masters too), healer and the exchange gets the per-bot spot beside it
-            // that frontier supply merchants already had, so bots no longer stand on the NPC the player clicks.
+            // Leave room to click ordinary service NPCs and stable masters.
             bool frontierSupply = _serviceNpc is GameMerchant supplyMerchant &&
                 FrontierSupplyMerchantPolicy.Label(supplyMerchant.TradeItems?.ItemsListID) != null;
-            if ((frontierSupply || AutonomousServiceNpcClearance.IsServiceNpc(_serviceNpc)) &&
+            if (!approachingExchange && (frontierSupply || AutonomousServiceNpcClearance.IsServiceNpc(_serviceNpc)) &&
                 !ApproachServiceSpot(bot, _serviceNpc, strict: frontierSupply))
             {
                 SetStatus(bot, $"Approaching {_serviceNpc.Name}", "Use a nearby interaction spot",

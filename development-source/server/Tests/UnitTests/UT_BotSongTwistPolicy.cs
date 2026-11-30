@@ -25,13 +25,18 @@ namespace DOL.UnitTests
         [Test]
         public void WardenHoldsTravelChantAcrossCastStopButLetsCombatAndLongStopsWin()
         {
-            long lastMoving = -BotSongTwistPolicy.StayTravelingMilliseconds;
-            Assert.That(BotSongTwistPolicy.KeepWardenTravelAnchor(false, 0, ref lastMoving), Is.False);
-            Assert.That(BotSongTwistPolicy.KeepWardenTravelAnchor(true, 1000, ref lastMoving), Is.True);
-            bool traveling = BotSongTwistPolicy.KeepWardenTravelAnchor(false, 4100, ref lastMoving);
+            long? idleSince = null;
+            Assert.That(BotSongTwistPolicy.KeepWardenTravelAnchor(false, 0, false, ref idleSince), Is.False);
+            Assert.That(BotSongTwistPolicy.KeepWardenTravelAnchor(true, 1000, false, ref idleSince), Is.True);
+            // No brain sample during the cast/route pause. The first idle observation is not a full stop.
+            bool traveling = BotSongTwistPolicy.KeepWardenTravelAnchor(false, 15_000, true, ref idleSince);
             Assert.That(BotSongTwistPolicy.WardenAnchor(traveling, false, true, true), Is.EqualTo(eSpellType.SpeedEnhancement));
             Assert.That(BotSongTwistPolicy.WardenAnchor(traveling, true, true, true), Is.EqualTo(eSpellType.Bladeturn));
-            Assert.That(BotSongTwistPolicy.KeepWardenTravelAnchor(false, 6000, ref lastMoving), Is.False);
+            Assert.That(BotSongTwistPolicy.KeepWardenTravelAnchor(false, 23_000, true, ref idleSince), Is.True);
+            Assert.That(BotSongTwistPolicy.KeepWardenTravelAnchor(true, 24_000, true, ref idleSince), Is.True);
+            Assert.That(idleSince, Is.Null);
+            Assert.That(BotSongTwistPolicy.KeepWardenTravelAnchor(false, 25_000, true, ref idleSince), Is.True);
+            Assert.That(BotSongTwistPolicy.KeepWardenTravelAnchor(false, 37_000, true, ref idleSince), Is.False);
         }
 
         [Test] public void SkaldKeepsSpeedUntilReuseExpiresThenReturnsImmediatelyAfterSecondary()

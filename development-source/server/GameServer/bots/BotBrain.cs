@@ -1966,7 +1966,9 @@ namespace DOL.AI.Brain
             if (TryHandleAutonomousMerchantService())
                 return;
 
-            if (TryHandleAutonomousRealmExchange())
+            // Finish a listing already advertised; new transactions begin at
+            // the controller's routed broker spot.
+            if (_pendingExchangeItem != null && TryHandleAutonomousRealmExchange())
                 return;
 
             // True 1.65 Mode: a hired companion never runs the world bots' goals; out of its player's group it rejoins them
@@ -2179,7 +2181,9 @@ namespace DOL.AI.Brain
             RealmExchangeBroker broker = arrivedBroker ?? bot.GetNPCsInRadius((ushort)Math.Clamp(GS.ServerProperties.Properties.WORLD_PICKUP_DISTANCE, 1, ushort.MaxValue))
                 .OfType<RealmExchangeBroker>().FirstOrDefault(candidate => candidate.Realm == bot.Realm);
             if (broker == null || broker.Realm != bot.Realm ||
-                !bot.IsWithinRadius(broker, GS.ServerProperties.Properties.WORLD_PICKUP_DISTANCE))
+                !bot.IsWithinRadius(broker, GS.ServerProperties.Properties.WORLD_PICKUP_DISTANCE) ||
+                !AutonomousSupplyMerchantSpace.IsExchangeSpot(broker.CurrentRegionID, new(broker.X, broker.Y, broker.Z),
+                    new(bot.X, bot.Y, bot.Z), GS.ServerProperties.Properties.WORLD_PICKUP_DISTANCE))
             {
                 _fruitlessExchangeChecks = 0;
                 return false;
@@ -3225,17 +3229,23 @@ namespace DOL.AI.Brain
             int paladinHeldId = 0;   // O1: the situational chant (the twist's anchor)
             if ((eCharacterClass)bot.CharacterClass.ID == eCharacterClass.Warden)
             {
-                bool combat = bot.InCombat || HasAggro || bot.IsAttacking ||
+                bool personalCombat = bot.InCombat || HasAggro || bot.IsAttacking;
+                bool traveling = bot.IsMoving || bot.IsReturningAfterRelease || bot.Group?.LivingLeader?.IsMoving == true;
+                bool autonomous = bot.IsAutonomousWorldBot && !bot.IsPlayerLedGroup;
+                if (autonomous)
+                {
+                    // Movement can pause while pathing, turning, casting or following a group.
+                    bool routeIntent = traveling || bot.movementComponent is { IsDestinationValid: true, IsAtDestination: false };
+                    traveling = _wardenTraveling = BotSongTwistPolicy.KeepWardenTravelAnchor(routeIntent,
+                        GameLoop.GameLoopTime, _wardenTraveling, ref _wardenIdleSince);
+                }
+
+                // A fight a group member passes on the way must not continually restart
+                // the travel chant. Switch immediately when the Warden joins the fight.
+                bool combat = personalCombat || (!autonomous || !traveling) &&
                     bot.Group?.GetMembersInTheGroup().Any(member => member.IsAlive &&
                         member.CurrentRegionID == bot.CurrentRegionID &&
                         bot.IsWithinRadius(member, GROUP_DEFENSE_ASSIST_RADIUS) && member.InCombat) == true;
-                bool traveling = bot.IsMoving || bot.IsReturningAfterRelease || bot.Group?.LivingLeader?.IsMoving == true;
-                if (bot.IsAutonomousWorldBot)
-                {
-                    // A cast and short route pauses stop movement briefly. Keep the travel anchor across those pauses.
-                    traveling = BotSongTwistPolicy.KeepWardenTravelAnchor(traveling, GameLoop.GameLoopTime,
-                        ref _wardenLastTravelTick);
-                }
                 eSpellType anchor = BotSongTwistPolicy.WardenAnchor(traveling, combat,
                     bot.Group?.MemberCount > 1, chants.Any(spell => spell.SpellType == eSpellType.Bladeturn));
                 // M7: a hired Warden's chant rows - in a fight (1), standing around (2), travelling (3)
@@ -3333,7 +3343,8 @@ namespace DOL.AI.Brain
             finally { bot.TargetObject = oldTarget; }
         }
 
-        private long _wardenLastTravelTick = -BotSongTwistPolicy.StayTravelingMilliseconds;
+        private bool _wardenTraveling;
+        private long? _wardenIdleSince;
         private int _paladinChantId;
         private long _paladinChantSince;
 

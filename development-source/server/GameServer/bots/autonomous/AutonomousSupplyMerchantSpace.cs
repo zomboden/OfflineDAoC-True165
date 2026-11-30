@@ -53,6 +53,74 @@ namespace DOL.GS
             Vector2.DistanceSquared(new(spot.X, spot.Y), new(position.X, position.Y)) <= SpotArrivalRadius * SpotArrivalRadius &&
             IsInteractionSpot(center, position, interactionRadius);
 
+        // The doorway and broker positions come from the three Traveler's Inn layouts.
+        // Keep the trading area on the room side of the threshold and at the broker's floor height.
+        private static Vector2 ExchangeRoomDirection(ushort region, Vector3 broker)
+        {
+            Vector3 authoredBroker = region switch
+            {
+                1 => new(463474, 647960, 1796),     // Adalyn
+                100 => new(702139, 791577, 4677),   // Brynhild
+                200 => new(315236, 635972, 4871),   // Eilwen
+                _ => default
+            };
+            if (authoredBroker == default || Vector3.DistanceSquared(authoredBroker, broker) > 24 * 24)
+                return Vector2.Zero;
+
+            Vector2 door = region switch
+            {
+                1 => new(463321, 648218),
+                100 => new(702738, 791376),
+                _ => new(315104, 635693)
+            };
+            return Vector2.Normalize(door - new Vector2(authoredBroker.X, authoredBroker.Y));
+        }
+
+        public static bool IsExchangeSpot(ushort region, Vector3 broker, Vector3 position, int radius)
+        {
+            if (!IsInteractionSpot(broker, position, radius))
+                return false;
+
+            Vector2 front = ExchangeRoomDirection(region, broker);
+            if (front == Vector2.Zero)
+                return true;
+
+            Vector2 delta = new(position.X - broker.X, position.Y - broker.Y);
+            float depth = Vector2.Dot(delta, front);
+            float sideways = MathF.Abs(Vector2.Dot(delta, new(-front.Y, front.X)));
+            return depth is >= 105 and <= 225 && sideways <= 110 && MathF.Abs(position.Z - broker.Z) <= 18;
+        }
+
+        public static bool TryResolveExchange(IPathfindingMgr nav, Region region, eRealm realm,
+            Vector3 actor, Vector3 broker, long botId, int radius, out Vector3 point)
+        {
+            if (region == null)
+            {
+                point = default;
+                return false;
+            }
+            ushort regionId = region.ID;
+            Vector2 front = ExchangeRoomDirection(regionId, broker);
+            if (front == Vector2.Zero)
+                return TryResolve(nav, region, realm, actor, broker, botId, radius,
+                    AutonomousZonePointApproach.ClearSightOf(nav, region.GetZone((int)broker.X, (int)broker.Y), broker),
+                    out point);
+
+            // Favor both sides of the room and keep the direct approach to the broker open for players.
+            Vector2 side = new(-front.Y, front.X);
+            return TryResolve(nav, region, realm, actor, broker, botId, radius,
+                position => IsExchangeSpot(regionId, broker, position, radius), out point, attempt =>
+                {
+                    int slot = (int)((unchecked((ulong)botId) + (uint)attempt) % 18);
+                    float lateral = slot % 3 == 2 ? 45 : 80;
+                    if (slot % 2 == 0)
+                        lateral = -lateral;
+                    float depth = Math.Min(radius - 36, 145 + (slot / 6) * 25);
+                    Vector2 offset = front * depth + side * lateral;
+                    return new(offset, 0);
+                });
+        }
+
         public static bool TryResolve(IPathfindingMgr nav, Region region, eRealm realm, Vector3 actor,
             Vector3 center, long botId, int interactionRadius, out Vector3 point) =>
             TryResolve(nav, region, realm, actor, center, botId, interactionRadius, null, out point);
@@ -60,14 +128,15 @@ namespace DOL.GS
         /// <summary>As above; <paramref name="accept"/> can reject a spot (the realm exchange wants a clear view of
         /// its broker).</summary>
         public static bool TryResolve(IPathfindingMgr nav, Region region, eRealm realm, Vector3 actor,
-            Vector3 center, long botId, int interactionRadius, Func<Vector3, bool> accept, out Vector3 point)
+            Vector3 center, long botId, int interactionRadius, Func<Vector3, bool> accept, out Vector3 point,
+            Func<int, Vector3> offset = null)
         {
             point = default;
             Zone zone = region?.GetZone((int)center.X, (int)center.Y);
             if (zone == null || nav == null || !nav.IsAvailable || !nav.HasNavmesh(zone) || interactionRadius <= ClearRadius + 32) return false;
             for (int attempt = 0; attempt < 18; attempt++)
             {
-                Vector3 desired = center + Offset(botId, attempt, interactionRadius);
+                Vector3 desired = center + (offset?.Invoke(attempt) ?? Offset(botId, attempt, interactionRadius));
                 Vector3? floor = nav.GetClosestPoint(zone, desired, 24, 24, 128, nav.DefaultFilters);
                 if (!floor.HasValue || !IsInteractionSpot(center, floor.Value, interactionRadius - 8) ||
                     accept != null && !accept(floor.Value) ||
@@ -82,6 +151,56 @@ namespace DOL.GS
 
     public sealed partial class AutonomousWorldBotController
     {
+        private RealmExchangeBroker _exchangeSpotBroker;
+        private Vector3? _exchangeSpot;
+        private long _exchangeSpotDeadline;
+
+        private bool ApproachExchangeBroker(GameBot bot, RealmExchangeBroker broker, int radius)
+        {
+            Vector3 center = new(broker.X, broker.Y, broker.Z);
+            Vector3 position = new(bot.X, bot.Y, bot.Z);
+            if (_exchangeSpotBroker != broker)
+            {
+                _exchangeSpotBroker = broker;
+                _exchangeSpot = null;
+            }
+            if (!_exchangeSpot.HasValue && AutonomousSupplyMerchantSpace.TryResolveExchange(
+                PathfindingProvider.Instance, bot.CurrentRegion, bot.Realm, position, center, bot.DatabaseID, radius, out Vector3 spot))
+            {
+                _exchangeSpot = spot;
+                _exchangeSpotDeadline = 0;
+            }
+
+            if (_exchangeSpot.HasValue)
+            {
+                if (AutonomousSupplyMerchantSpace.IsAtOwnSpot(center, _exchangeSpot.Value, position, radius) &&
+                    AutonomousSupplyMerchantSpace.IsExchangeSpot(broker.CurrentRegionID, center, position, radius))
+                {
+                    _exchangeSpotDeadline = 0;
+                    return true;
+                }
+
+                long now = GameLoop.GameLoopTime;
+                if (_exchangeSpotDeadline == 0)
+                    _exchangeSpotDeadline = now + AutonomousSupplyMerchantSpace.SpotWalkLimitMs;
+                if (now < _exchangeSpotDeadline)
+                {
+                    IssuePath(bot, _exchangeSpot.Value, preciseArrival: true);
+                    return false;
+                }
+            }
+
+            // Leave and retry on a later visit if this bot can't reach the interior.
+            _exchangeSpot = null;
+            _serviceNpc = null;
+            _nextServiceSearchTick = 0;
+            bot.StopMovingOnPath();
+            bot.StopMoving();
+            AutonomousServiceFallback.MarkExchangeUnreachable(bot.DatabaseID, GameLoop.GameLoopTime);
+            AutonomousBotEconomy.MarkEconomyChanged(bot.DatabaseID);
+            return false;
+        }
+
         private GameNPC _supplySpaceMerchant;
         private Vector3 _supplySpaceCenter;
         private Vector3? _supplySpacePoint;
@@ -97,8 +216,7 @@ namespace DOL.GS
 
         /// <summary>
         /// strict (frontier supply, medallion and siege merchants): the bot waits for a spot clear of the merchant.
-        /// Otherwise (GitHub #48: every merchant, stable masters included, healers and the exchange reached through
-        /// TryRouteToNeededService): the bot, already inside the interaction range, walks once to its own spot 100+
+        /// Otherwise (GitHub #48: ordinary merchants, stable masters and healers): the bot, already inside the interaction range, walks once to its own spot 100+
         /// units from the NPC (angle from its id) instead of standing on the shared approach point; with no spot
         /// found, or not reached within 20 s, it uses the service where it stands, as before. One spot search per
         /// visit.
@@ -140,10 +258,7 @@ namespace DOL.GS
                 if (!_supplySpacePoint.HasValue)
                 {
                     if (!AutonomousSupplyMerchantSpace.TryResolve(PathfindingProvider.Instance, bot.CurrentRegion, bot.Realm,
-                            position, center, bot.DatabaseID, radius,
-                            merchant is RealmExchangeBroker
-                                ? AutonomousZonePointApproach.ClearSightOf(PathfindingProvider.Instance, merchant.CurrentZone, center)
-                                : null, out Vector3 own))
+                            position, center, bot.DatabaseID, radius, out Vector3 own))
                     {
                         _supplySpaceGaveUp = true;
                         return true;

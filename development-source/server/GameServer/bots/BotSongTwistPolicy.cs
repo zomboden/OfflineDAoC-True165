@@ -84,11 +84,22 @@ namespace DOL.GS
                 (!pending || IsMobileSong(living, requested));
         }
 
-        public static bool KeepWardenTravelAnchor(bool moving, long now, ref long lastMoving)
+        public const int WardenTravelIdleMilliseconds = 12_000;
+
+        // Measure the pause from the first observed idle turn. A cast, or a slower
+        // AI tick between route steps, must not count as an entire idle period.
+        public static bool KeepWardenTravelAnchor(bool routeIntent, long now, bool wasTraveling, ref long? idleSince)
         {
-            if (moving)
-                lastMoving = now;
-            return now - lastMoving < StayTravelingMilliseconds;
+            if (routeIntent)
+            {
+                idleSince = null;
+                return true;
+            }
+            if (!wasTraveling)
+                return false;
+
+            idleSince ??= now;
+            return now - idleSince.Value < WardenTravelIdleMilliseconds;
         }
 
         public static eSpellType WardenAnchor(bool traveling, bool combat, bool grouped, bool hasBladeturn)
