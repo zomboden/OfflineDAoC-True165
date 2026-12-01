@@ -30,6 +30,8 @@ Offline DAoC True 1.65 is a local, single-player Dark Age of Camelot that runs e
 recreates the game as it was at **patch 1.65** (Classic and Shrouded Isles, November 2003), and fills the world
 with gamebots that level, group, trade, craft and fight on their own.
 
+Offline DAoC Original was my first iteration of Offline DAoC, before I moved on to True 1.65. I restored its source and release history as a reference. [Offline DAoC Original archive](https://github.com/zomboden/OfflineDAoC-Original)
+
 ## Download and play
 
 **[Download v1.0](https://github.com/zomboden/OfflineDAoC-True165/releases/latest)**, no Git or AI tools needed.
