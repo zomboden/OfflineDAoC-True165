@@ -4289,6 +4289,13 @@ namespace DOL.AI.Brain
             // sh-bosses L5: a raid's call onto a "kill first" add outranks the party's kill target (BotBrain.RaidBoss)
             GameLiving raidCall = protectionTarget == null ? RaidCallTarget(directAttacker) : null;
             GameLiving assistTarget = protectionTarget == null && raidCall == null ? MainAssistTarget(directAttacker) : null;
+            if (protectionTarget == null && raidCall == null && assistTarget == null &&
+                _autonomousWorldController?.BattlegroundCombatAssist(BotBody, directAttacker) is { } guardAssist)
+            {
+                if (!AggroList.ContainsKey(guardAssist))
+                    AddToAggroList(guardAssist, 1);
+                assistTarget = guardAssist;
+            }
             Body.TargetObject = protectionTarget ?? raidCall ?? assistTarget ?? directAttacker ?? activePetTarget ?? CalculateNextAttackTarget();
             // M2: a tank peeling an add off a groupmate never moves the kill target onto that add (it may start one)
             OfferKillTarget(Body.TargetObject as GameLiving,

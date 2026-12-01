@@ -25,11 +25,21 @@ namespace DOL.GS
         private const double BattlegroundNoWalkSeconds = 3600;
         private const int BattlegroundGateGuardRadius = 450;
         private const int BattlegroundGuardClearRadius = 1_300;
+        private const int BattlegroundColumnSupportRange = 850;
         private long _nextBattlegroundRoamTick;
         private Vector3? _battlegroundRoamPoint;
         private long _nextBattlegroundRamCheck;
         private int _battlegroundApproachDoor;
         private Vector3 _battlegroundDoorApproach;
+        private long _nextBattlegroundRegroupRouteCheck, _nextThidrankiGateRouteCheck;
+        private bool _battlegroundRegroupRouteAvailable;
+        private Vector3? _thidrankiInnerApproach;
+        private bool _thidrankiRetryNormalApproach;
+        private GameKeepGuard _battlegroundAssistGuard;
+        private int _battlegroundAssistDoor;
+        private long _battlegroundAssistUntil;
+        private Vector3 _battlegroundAssistFrom;
+        private bool _battlegroundAssistReachable;
 
         private bool ExecuteBattleground(BotBrain brain, GameBot bot)
         {
@@ -95,25 +105,47 @@ namespace DOL.GS
                     if (_crewSpotRam != null)
                         LeaveRamCrew(bot);
                 }
+                bool coordinateGuardFight = classic && shutGate != null &&
+                    AutonomousBattlegroundWave.CoordinatesGuardFight(bracket.RegionId) &&
+                    AutonomousBattlegroundWave.IsCommittedToKeep(bot, central);
                 // The realm assaults as one wave (AutonomousBattlegroundWave); a bot in a fight finishes it first.
                 if (!bot.InCombat && (classic || shutGate != null))
                 {
                     if (classic && shutGate != null && TryProvisionBattlegroundRam(bot, bracket, central))
                         return true;
-                    if (AutonomousBattlegroundWave.ShouldGather(bot, bracket, central, out Vector3 staging, out string gathered))
-                        return HoldBattlegroundAssault(bot, bracket, central, staging, "Gathering for the assault", gathered);
+                    if (AutonomousBattlegroundWave.ShouldGather(bot, bracket, central, out Vector3 staging, out string gathered,
+                            out bool partyRegroup))
+                        return HoldBattlegroundAssault(bot, bracket, central, staging, "Gathering for the assault", gathered, partyRegroup);
                     if (classic && AutonomousBattlegroundWave.TryHoldForPush(bot, bracket, central,
                             out Vector3 rally, out string ready))
                         return HoldBattlegroundAssault(bot, bracket, central, rally, "Mustering for the keep assault", ready);
-                    if (classic && HoldBattlegroundColumn(bot, bracket, central, shutGate))
+                    if (classic && HoldBattlegroundColumn(bot, bracket, central, shutGate, coordinateGuardFight))
                         return true;
                 }
 
                 // Keep the ordinary threat scan and combat AI. At the gate, agree on a nearby
                 // reachable guard before spending the push's time on the door or a siege errand.
-                GameLiving target = classic && shutGate != null && bot.IsWithinRadius(shutGate, BattlegroundGuardClearRadius)
-                    ? FindRvrTarget(bot, shutGate)
-                    : null;
+                GameLiving target = null;
+                if (classic && shutGate != null && bot.IsWithinRadius(shutGate, BattlegroundGuardClearRadius))
+                {
+                    Group party = bot.Group;
+                    if (coordinateGuardFight && party?.LivingLeader is GameBot { IsAlive: true } leader && leader != bot)
+                    {
+                        var calledGuard = CalledBattlegroundGuard(central, shutGate, leader);
+                        target = BattlegroundGuardAssist(bot, shutGate, leader, calledGuard);
+                        if (target == null && calledGuard != null)
+                        {
+                            // Hold support range while the leader clears the gate. The normal brain still has
+                            // its heal/CC and immediate-defense turns.
+                            HoldBattlegroundPosition(bot);
+                            brain.CheckHeals();
+                            SetBattlegroundStatus(bot, bracket, "Supporting the assault party", central.Name, leader.Name);
+                            return true;
+                        }
+                    }
+                    else
+                        target = FindRvrTarget(bot, shutGate);
+                }
                 if (target == null && classic && shutGate != null && TryRunSiegeJob(bot, allowSupplyErrand: false))
                     return true;
                 target ??= FindReachableEnemyDoor(bot, shutGate, classic);
@@ -378,17 +410,17 @@ namespace DOL.GS
         }
 
         private bool HoldBattlegroundColumn(GameBot bot, BattlegroundBrackets.Bracket bracket,
-            AbstractGameKeep keep, GameKeepDoor gate)
+            AbstractGameKeep keep, GameKeepDoor gate, bool coordinateGuardFight)
         {
             Group party = bot.Group;
             if (party?.LivingLeader is not GameBot leader || leader.CurrentRegionID != bot.CurrentRegionID)
                 return false;
 
-            const int supportRange = 850;
             if (bot != leader)
             {
-                if (bot.IsWithinRadius(leader, supportRange) &&
-                    (gate == null || leader.IsWithinRadius(gate, BattlegroundGuardClearRadius) || leader.InCombat))
+                int releaseRange = coordinateGuardFight ? BattlegroundGateGuardRadius : BattlegroundGuardClearRadius;
+                if (bot.IsWithinRadius(leader, BattlegroundColumnSupportRange) &&
+                    (gate == null || leader.IsWithinRadius(gate, releaseRange) || leader.InCombat))
                     return false;
                 Vector3 center = new(leader.X, leader.Y, leader.Z);
                 Vector3 slot = AutonomousBotGroupCoordinator.FormationPoint(bot, center, tight: gate == null);
@@ -410,9 +442,13 @@ namespace DOL.GS
                 if (!member.IsAlive || member.CurrentRegionID != bot.CurrentRegionID)
                     continue;
                 present++;
-                bool healer = member is GameBot helper && AutonomousBattlegroundWave.ReadyHealer(helper);
+                // A healer low on power still needs to be with the party. Readiness is for
+                // launching the wave, not for deciding whether to leave that healer behind.
+                bool healer = member is GameBot helper && (coordinateGuardFight
+                    ? helper.CanCastHealSpells && AutonomousBattlegroundWave.HealingRole(helper)
+                    : AutonomousBattlegroundWave.ReadyHealer(helper));
                 healerPresent |= healer;
-                if (bot.IsWithinRadius(member, supportRange))
+                if (bot.IsWithinRadius(member, BattlegroundColumnSupportRange))
                 {
                     nearby++;
                     healerNearby |= healer;
@@ -428,18 +464,93 @@ namespace DOL.GS
         }
 
         private bool HoldBattlegroundAssault(GameBot bot, BattlegroundBrackets.Bracket bracket,
-            AbstractGameKeep keep, Vector3 point, string activity, string progress)
+            AbstractGameKeep keep, Vector3 point, string activity, string progress, bool partyRegroup = false)
         {
-            if (Vector3.DistanceSquared(new(bot.X, bot.Y, bot.Z), point) > 250 * 250)
+            Vector3 here = new(bot.X, bot.Y, bot.Z);
+            if (Vector3.DistanceSquared(here, point) > 250 * 250 &&
+                (!partyRegroup || CanReachBattlegroundRegroup(bot, here, point)))
                 IssuePath(bot, point);
             else
-            {
-                AutonomousGroupFormationFollow.Release(bot);
-                bot.StopMovingOnPath();
-                bot.StopMoving();
-            }
+                HoldBattlegroundPosition(bot);
             SetBattlegroundStatus(bot, bracket, activity, $"{keep.Name}: {progress}");
             return true;
+        }
+
+        private bool CanReachBattlegroundRegroup(GameBot bot, Vector3 here, Vector3 point)
+        {
+            long now = GameLoop.GameLoopTime;
+            if (now >= _nextBattlegroundRegroupRouteCheck)
+            {
+                _nextBattlegroundRegroupRouteCheck = now + 5_000;
+                var navigation = AutonomousKeepApproachNavigation.ForRealm(PathfindingProvider.Instance, bot.CurrentRegion, bot.Realm);
+                _battlegroundRegroupRouteAvailable =
+                    AutonomousZoneItinerary.HasCompleteCorridor(navigation, bot.CurrentZone, here, point);
+            }
+            return _battlegroundRegroupRouteAvailable;
+        }
+
+        private static void HoldBattlegroundPosition(GameBot bot)
+        {
+            AutonomousGroupFormationFollow.Release(bot);
+            bot.StopMovingOnPath();
+            bot.StopMoving();
+        }
+
+        private static GameKeepGuard CalledBattlegroundGuard(AbstractGameKeep keep, GameKeepDoor gate, GameBot leader)
+        {
+            if (!leader.IsAlive || !(leader.InCombat || leader.IsAttacking || (leader.Brain as BotBrain)?.HasAggro == true) ||
+                leader.TargetObject is not GameKeepGuard { IsAlive: true } guard || guard is GuardLord ||
+                guard.ObjectState != GameObject.eObjectState.Active || guard.Component?.Keep != keep ||
+                guard.Realm == leader.Realm || !guard.IsWithinRadius(gate, BattlegroundGuardClearRadius) ||
+                BotBrain.IsBreakablyControlled(guard) || BotBrain.IsReservedForMez(guard))
+                return null;
+            return guard;
+        }
+
+        private GameKeepGuard BattlegroundGuardAssist(GameBot bot, GameKeepDoor gate, GameBot leader, GameKeepGuard guard)
+        {
+            if (guard == null || leader.CurrentRegionID != bot.CurrentRegionID ||
+                !bot.IsWithinRadius(leader, BattlegroundColumnSupportRange) ||
+                !GameServer.ServerRules.IsAllowedToAttack(bot, guard, true))
+                return null;
+
+            Vector3 here = new(bot.X, bot.Y, bot.Z);
+            long now = GameLoop.GameLoopTime;
+            if (guard != _battlegroundAssistGuard ||
+                !AutonomousRvrGuardTargets.HoldValid(now, _battlegroundAssistUntil, gate.DoorId, _battlegroundAssistDoor,
+                    Vector3.DistanceSquared(here, _battlegroundAssistFrom)))
+            {
+                var nav = PathfindingProvider.Instance;
+                Vector3 there = new(guard.X, guard.Y, guard.Z);
+                _battlegroundAssistReachable = bot.CurrentZone != null && nav is { IsAvailable: true } &&
+                    nav.HasLineOfSight(bot.CurrentZone, here, there, nav.BlockingDoorAvoidanceFilters) &&
+                    (AutonomousRvrDefense.IsRangedDefender(bot) ||
+                     AutonomousZoneItinerary.HasCompleteCorridor(
+                         AutonomousKeepApproachNavigation.ForRealm(nav, bot.CurrentRegion, bot.Realm),
+                         bot.CurrentZone, here, there));
+                _battlegroundAssistGuard = guard;
+                _battlegroundAssistDoor = gate.DoorId;
+                _battlegroundAssistFrom = here;
+                _battlegroundAssistUntil = now + AutonomousRvrGuardTargets.BotHoldMilliseconds;
+            }
+            return _battlegroundAssistReachable ? guard : null;
+        }
+
+        internal GameKeepGuard BattlegroundCombatAssist(GameBot bot, GameLiving directAttacker)
+        {
+            if (!AutonomousBattlegroundWave.CoordinatesGuardFight(bot.CurrentRegionID) || !Classic165Mode.IsOn ||
+                bot.Group?.LivingLeader is not GameBot leader || leader == bot ||
+                leader.TargetObject is not GameKeepGuard ||
+                directAttacker != null && (directAttacker is not GameKeepGuard || bot.HealthPercent < BotBrain.MainAssistLowHealthPercent) ||
+                bot.TargetObject is GameLiving { IsAlive: true } current && BotPvpCrowdControl.PlayerLike(current))
+                return null;
+
+            var keep = CentralKeep(BattlegroundBrackets.ForRegion(bot.CurrentRegionID));
+            if (!AutonomousBattlegroundWave.IsCommittedToKeep(bot, keep) || ClosedMainGate(keep) is not { } gate ||
+                !bot.IsWithinRadius(gate, BattlegroundGuardClearRadius))
+                return null;
+
+            return BattlegroundGuardAssist(bot, gate, leader, CalledBattlegroundGuard(keep, gate, leader));
         }
 
         private static int BattlegroundDoorMeleeReach(GameKeepDoor door) =>
@@ -465,6 +576,8 @@ namespace DOL.GS
                         _battlegroundDoorApproach = floor;
                 }
                 approach = _battlegroundDoorApproach;
+                if (gate.DoorId == 252000302)
+                    approach = ThidrankiInnerGateStep(bot, central, gate, approach);
             }
 
             if (!IssuePath(bot, approach, retargetWhileMoving: true))
@@ -473,6 +586,95 @@ namespace DOL.GS
                 TraceStorm(this, bot, central, lord, gate, "closed-gate");
             SetBattlegroundStatus(bot, bracket, "Marching on the keep gate", central.Name, gate.Name);
             return true;
+        }
+
+        private Vector3 ThidrankiInnerGateStep(GameBot bot, AbstractGameKeep keep, GameKeepDoor gate, Vector3 approach)
+        {
+            GameKeepDoor outer = keep.Doors.Values.FirstOrDefault(door => door.DoorId == 252000301);
+            if (outer == null || outer.IsAlive && outer.State == eDoorState.Closed || !bot.IsWithinRadius(outer, 2_000))
+            {
+                _thidrankiInnerApproach = null;
+                _thidrankiRetryNormalApproach = false;
+                _nextThidrankiGateRouteCheck = 0;
+                return approach;
+            }
+
+            Vector3 here = new(bot.X, bot.Y, bot.Z);
+            Vector3 inner = new(gate.X, gate.Y, gate.Z);
+            int reach = BattlegroundDoorMeleeReach(gate);
+            long now = GameLoop.GameLoopTime;
+            bool reachedIntermediate = _thidrankiInnerApproach is { } step &&
+                Vector3.DistanceSquared(step, inner) > reach * reach && IsRouteDestinationReached(here, step);
+            bool failedNormalApproach = !_thidrankiRetryNormalApproach &&
+                bot.movementComponent?.LastPathfindingStatus == PathfindingStatus.NoPathFound &&
+                _issuedRouteDestination is { } ordered && Vector3.DistanceSquared(ordered, approach) <= 24 * 24;
+            if (now >= _nextThidrankiGateRouteCheck || reachedIntermediate || failedNormalApproach)
+            {
+                _thidrankiRetryNormalApproach |= failedNormalApproach;
+                _nextThidrankiGateRouteCheck = now + 6_000 + bot.ObjectID % 500;
+                var nav = PathfindingProvider.Instance;
+                _thidrankiInnerApproach = bot.CurrentZone != null && nav is { IsAvailable: true } && nav.HasNavmesh(bot.CurrentZone)
+                    ? FindThidrankiGateStep(AutonomousKeepApproachNavigation.ForRealm(nav, bot.CurrentRegion, bot.Realm),
+                        bot.CurrentZone, here, new(outer.X, outer.Y, outer.Z), inner, approach, reach, _thidrankiRetryNormalApproach)
+                    : null;
+                if (failedNormalApproach && _thidrankiInnerApproach is { } alternate &&
+                    Vector3.DistanceSquared(alternate, approach) > 24 * 24)
+                {
+                    // A nearby alternate may fit under the mover's ordinary retarget threshold.
+                    // Discard only the failed order before issuing the verified replacement.
+                    bot.TryConsumeAutonomousPathFailure(out _, out _);
+                    ResetRouteOrderState();
+                    bot.ForcePathReplot();
+                }
+            }
+
+            return _thidrankiInnerApproach ?? approach;
+        }
+
+        public static Vector3? FindThidrankiGateStep(IPathfindingMgr nav, Zone zone,
+            Vector3 here, Vector3 outer, Vector3 inner, Vector3 approach, int meleeReach, bool retryNormalApproach = false)
+        {
+            Vector3 heading = new(outer.X - inner.X, outer.Y - inner.Y, 0);
+            if (heading.LengthSquared() < 1)
+                return null;
+            Vector3 axis = Vector3.Normalize(heading);
+            Vector3 across = new(-axis.Y, axis.X, 0);
+            Vector3? passage = Vector3.Dot(here - outer, axis) > 100
+                ? nav.GetClosestPoint(zone, outer + axis * 128, 24, 24, 64, nav.BlockingDoorAvoidanceFilters)
+                : null;
+            bool canUsePassage = passage.HasValue && !IsRouteDestinationReached(here, passage.Value) &&
+                Connects(here, passage.Value);
+            Vector3? waypoint = null;
+
+            // Keep the established approach first until the moving bot reports a failure on it.
+            // Both alternatives stay on the same floor and in front of the inner door.
+            Span<Vector3> candidates = stackalloc Vector3[]
+            {
+                approach,
+                inner + axis * 180 + across * 44,
+                inner + axis * 180 - across * 44,
+            };
+            for (int attempt = 0; attempt < candidates.Length; attempt++)
+            {
+                Vector3 candidate = candidates[(attempt + (retryNormalApproach ? 1 : 0)) % candidates.Length];
+                if (nav.GetClosestPoint(zone, candidate, 24, 24, 64, nav.BlockingDoorAvoidanceFilters) is not { } floor ||
+                    Vector3.Dot(floor - inner, axis) <= 0 || Vector3.DistanceSquared(floor, inner) > meleeReach * meleeReach)
+                    continue;
+                if (Connects(here, floor))
+                    return floor;
+                if (waypoint == null && canUsePassage &&
+                    Connects(passage.Value, floor))
+                    waypoint = passage;
+            }
+
+            return waypoint;
+
+            bool Connects(Vector3 from, Vector3 to)
+            {
+                Span<WrappedPathfindingNode> nodes = stackalloc WrappedPathfindingNode[128];
+                var result = nav.GetPathStraight(zone, from, to, nav.DefaultFilters, nodes);
+                return AutonomousBotGroupCoordinator.IsCompleteLocalReunionSegment(result, nodes, from, to);
+            }
         }
 
         private static Vector3 BattlegroundBreachPoint(AbstractGameKeep keep, GameKeepDoor door) =>

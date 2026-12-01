@@ -186,6 +186,44 @@ public class UT_BattlegroundKeepGateNavmesh165
                                 TestContext.WriteLine($"BG MUSTER {name} {realm}: {muster.Value}");
                         }
                     }
+                    if (outer.DoorId == 252000301 && inner.DoorId == 252000302)
+                    {
+                        Set(outer, eDoorState.Open);
+                        Vector2 approachXY = KeepRaidDoors.StandOff(new Vector2(pi.X, pi.Y), inner.Heading,
+                            new Vector2(keep.Point.X, keep.Point.Y), 150);
+                        Vector3 approach = new(approachXY.X, approachXY.Y, pi.Z);
+                        var routes = new AutonomousKeepApproachNavigation(nav, [po]);
+                        const int reach = 128 + GameDoorBase.DoorwayReach;
+                        // Both starts recorded NoPathFound to the inner gate while the outer gate was down.
+                        foreach (Vector3 position in new Vector3[] { new(34464, 38275, 3722), new(35172, 37290, 3682) })
+                        {
+                            Vector3 from = position;
+                            bool reached = false;
+                            for (int leg = 0; leg < 2; leg++)
+                            {
+                                if (AutonomousWorldBotController.FindThidrankiGateStep(routes, zone, from, po, pi, approach, reach) is not { } step ||
+                                    !AutonomousZoneItinerary.HasCompleteCorridor(routes, zone, from, step))
+                                    break;
+                                TestContext.WriteLine($"THIDRANKI INNER APPROACH {from} -> {step}");
+                                from = step;
+                                if (Vector3.DistanceSquared(step, pi) <= reach * reach)
+                                {
+                                    reached = true;
+                                    break;
+                                }
+                            }
+                            if (!reached)
+                                failures.Add($"{name}: no complete walk from logged position {position} to melee range of the shut inner door");
+
+                            var retry = AutonomousWorldBotController.FindThidrankiGateStep(routes, zone, position, po, pi,
+                                approach, reach, retryNormalApproach: true);
+                            if (retry is not { } fallback || Vector3.DistanceSquared(fallback, approach) <= 24 * 24 ||
+                                !AutonomousZoneItinerary.HasCompleteCorridor(routes, zone, position, fallback))
+                                failures.Add($"{name}: no validated alternate approach after a failure at {position}");
+                            else
+                                TestContext.WriteLine($"THIDRANKI INNER RETRY {position} -> {fallback}");
+                        }
+                    }
                     Set(outer, eDoorState.Open); Set(inner, eDoorState.Open);
                     PathfindingStatus open = Walk(start.Value, end.Value);
                     if (lord.HasValue && BattlegroundBrackets.IsBattlegroundRegion(regionId))

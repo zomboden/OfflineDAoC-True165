@@ -4,6 +4,8 @@ The newest version is first.
 
 ## 1.2 (coming next)
 
+- Assault parties at Dun Murdaigean and Thidranki Faste focus on the leader's guard target and can regroup once if they get separated.
+- Thidranki assault parties retry a failed inner-gate approach from a different reachable spot. Abermenai logs how many bots reached the rally and are ready to attack.
 - RvR deaths of gamebots announce who killed them. Other characters' death messages have their own **Others' Death** chat filter, off by default in both chat windows.
 - Dead companions stay selected so players can cast resurrection spells on them.
 - Bard companions on Automatic use the existing Support stance for songs, crowd control, and healing. Select Melee to have them join melee combat.
