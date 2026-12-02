@@ -825,7 +825,9 @@ def reconcile(src, item_ids, out_dir):
     out = {}
     drops = load_data(out_dir, "drops")
     if drops is not None and "byItem" in drops:
-        theirs = {k.lower() for k, v in drops["byItem"].items() if any(len(e) < 4 or not e[3] for e in v)}
+        spawn_templates = drops.get("templateNames", {})
+        theirs = {k.lower() for k, v in drops["byItem"].items()
+                  if any(len(e) < 4 or not e[3] or e[0] in spawn_templates for e in v)}
         mine = {k for k, b in src.items() if b & SRC_DROP}
         otd_theirs = {e[0].lower() for kind in drops.get("mobs", {}).values() for e in kind.get("otd", [])}
         otd_mine = {k for k, b in src.items() if b & SRC_OTD}
