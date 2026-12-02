@@ -2,6 +2,875 @@
  "source": "True 1.65 drops pass 2 (2026-10-31): Uthgard measured drops (realm-matched) + period Allakhazam Known Loot and item pages; estimates marked in fix/drops/REPORT.md + coin-only sweep (period comments/variants, 2026-10-31) + Uthgard-built items for coin-only monsters + period kill-task items restored to the monsters that dropped them (owner 2026-11-01; killtask_drops_restored.json) + Prima Atlas loot (2026-11-02) + Prima batch 2026-11-07 (Atlas drops of the new monsters and of the Atlas items built)",
  "min_kills": 20,
  "monsters": {
+  "916687198": {
+   "drop_count": 2,
+   "items": [
+    [
+     "Brilliant_Ageless_Luminary_Gloves",
+     3
+    ],
+    [
+     "Golden_Alloy_Greatsword",
+     1
+    ]
+   ]
+  },
+  "12194": {
+   "drop_count": 4,
+   "items": [
+    [
+     "p165_uth_688",
+     7
+    ],
+    [
+     "p165_uth_2307",
+     2
+    ],
+    [
+     "p165_prima_chicken",
+     40
+    ],
+    [
+     "p165_prima_dwarf_skullcap",
+     15
+    ]
+   ]
+  },
+  "12747": {
+   "drop_count": 4,
+   "items": [
+    [
+     "p165_uth_2299",
+     60
+    ],
+    [
+     "p165_prima_auburn_mane",
+     10
+    ],
+    [
+     "p165_uth_4503",
+     80
+    ],
+    [
+     "p165_uth_2300",
+     35
+    ]
+   ]
+  },
+  "12748": {
+   "drop_count": 4,
+   "items": [
+    [
+     "p165_uth_2299",
+     60
+    ],
+    [
+     "p165_prima_auburn_mane",
+     10
+    ],
+    [
+     "p165_uth_4503",
+     80
+    ],
+    [
+     "p165_uth_2300",
+     35
+    ]
+   ]
+  },
+  "60165072": {
+   "drop_count": 1,
+   "items": [
+    [
+     "Shimmering_Sword_of_the_Tormented_Soul",
+     3
+    ]
+   ]
+  },
+  "12215": {
+   "drop_count": 3,
+   "items": [
+    [
+     "p165_uth_688",
+     24
+    ],
+    [
+     "p165_prima_flask_of_whiskey",
+     16
+    ],
+    [
+     "p165_uth_2307",
+     8
+    ]
+   ]
+  },
+  "60166336": {
+   "drop_count": 1,
+   "items": [
+    [
+     "Bright_Speedy_Barbed_Whip",
+     3
+    ]
+   ]
+  },
+  "12184": {
+   "drop_count": 4,
+   "items": [
+    [
+     "p165_uth_688",
+     12
+    ],
+    [
+     "p165_prima_flask_of_whiskey",
+     8
+    ],
+    [
+     "p165_uth_2307",
+     4
+    ],
+    [
+     "p165_uth_33",
+     40
+    ]
+   ]
+  },
+  "12180": {
+   "drop_count": 3,
+   "items": [
+    [
+     "p165_uth_688",
+     24
+    ],
+    [
+     "p165_prima_flask_of_whiskey",
+     16
+    ],
+    [
+     "p165_uth_2307",
+     8
+    ]
+   ]
+  },
+  "12259": {
+   "drop_count": 3,
+   "items": [
+    [
+     "p165_prima_forgotten_silver_key",
+     48
+    ],
+    [
+     "p165_prima_blackened_silver_locket",
+     29
+    ],
+    [
+     "p165_prima_old_silver_lined_map_case",
+     19
+    ]
+   ]
+  },
+  "12070": {
+   "drop_count": 3,
+   "items": [
+    [
+     "p165_uth_688",
+     24
+    ],
+    [
+     "p165_prima_flask_of_whiskey",
+     16
+    ],
+    [
+     "p165_uth_2307",
+     8
+    ]
+   ]
+  },
+  "12906": {
+   "drop_count": 5,
+   "items": [
+    [
+     "p165_prima_tarnished_ornate_bracer",
+     8
+    ],
+    [
+     "p165_prima_tattered_gold_stitched_standard",
+     6
+    ],
+    [
+     "p165_prima_small_studded_golden_chest",
+     4
+    ],
+    [
+     "p165_prima_golden_seal_of_rome",
+     2
+    ],
+    [
+     "Spiked_War_Scepter",
+     1
+    ]
+   ]
+  },
+  "12698": {
+   "drop_count": 5,
+   "items": [
+    [
+     "p165_uth_572",
+     25
+    ],
+    [
+     "p165_prima_canteen_of_water",
+     25
+    ],
+    [
+     "p165_drop_6980",
+     40
+    ],
+    [
+     "p165_drop_6968",
+     10
+    ],
+    [
+     "p165_drop_6970",
+     1
+    ]
+   ]
+  },
+  "12707": {
+   "drop_count": 5,
+   "items": [
+    [
+     "p165_uth_572",
+     25
+    ],
+    [
+     "p165_prima_canteen_of_water",
+     25
+    ],
+    [
+     "p165_drop_6992",
+     40
+    ],
+    [
+     "p165_drop_6980",
+     20
+    ],
+    [
+     "p165_drop_6968",
+     3
+    ]
+   ]
+  },
+  "12132": {
+   "drop_count": 3,
+   "items": [
+    [
+     "p165_uth_688",
+     24
+    ],
+    [
+     "p165_prima_flask_of_whiskey",
+     16
+    ],
+    [
+     "p165_uth_2307",
+     8
+    ]
+   ]
+  },
+  "12265": {
+   "drop_count": 2,
+   "items": [
+    [
+     "p165_prima_etheric_sash_of_honor",
+     64
+    ],
+    [
+     "p165_prima_spirit_orb_of_the_forlorn",
+     16
+    ]
+   ]
+  },
+  "12289": {
+   "drop_count": 3,
+   "items": [
+    [
+     "p165_prima_bleeder_tail",
+     45
+    ],
+    [
+     "p165_prima_shredded_bleeder_skin",
+     35
+    ],
+    [
+     "p165_prima_pristine_bleeder_skin",
+     25
+    ]
+   ]
+  },
+  "916626642": {
+   "drop_count": 3,
+   "items": [
+    [
+     "snakes_head",
+     75
+    ],
+    [
+     "p165_prima_snakeskin",
+     10
+    ],
+    [
+     "snake_meat",
+     5
+    ]
+   ]
+  },
+  "916665078": {
+   "drop_count": 4,
+   "items": [
+    [
+     "p165_uth_688",
+     7
+    ],
+    [
+     "p165_uth_2307",
+     2
+    ],
+    [
+     "p165_prima_chicken",
+     40
+    ],
+    [
+     "p165_prima_dwarf_skullcap",
+     15
+    ]
+   ]
+  },
+  "916685179": {
+   "drop_count": 2,
+   "items": [
+    [
+     "p165_prima_large_bounder_pelt",
+     60
+    ],
+    [
+     "p165_prima_large_rock_bounder_tooth",
+     80
+    ]
+   ]
+  },
+  "Gwyllgi": {
+   "drop_count": 2,
+   "items": [
+    [
+     "p165_prima_ghost_wolf_hide",
+     50
+    ],
+    [
+     "p165_prima_ghost_wolf_teeth",
+     80
+    ]
+   ]
+  },
+  "Twidgo": {
+   "drop_count": 2,
+   "items": [
+    [
+     "p165_prima_ghost_wolf_hide",
+     50
+    ],
+    [
+     "p165_prima_ghost_wolf_teeth",
+     80
+    ]
+   ]
+  },
+  "916624346": {
+   "drop_count": 2,
+   "items": [
+    [
+     "p165_prima_shadowhunter_pelt",
+     70
+    ],
+    [
+     "p165_prima_shadowhunter_teeth",
+     80
+    ]
+   ]
+  },
+  "916685240": {
+   "drop_count": 3,
+   "items": [
+    [
+     "p165_prima_giant_boar_hide",
+     50
+    ],
+    [
+     "p165_prima_giant_boar_tusk",
+     80
+    ],
+    [
+     "Giant_Boar_Claw",
+     12
+    ]
+   ]
+  },
+  "60157989": {
+   "drop_count": 4,
+   "items": [
+    [
+     "p165_prima_arachite_egg_sac",
+     70
+    ],
+    [
+     "p165_prima_woven_silk_collar",
+     70
+    ],
+    [
+     "p165_prima_strong_arachite_silk",
+     72
+    ],
+    [
+     "Spider-claw_Arrows",
+     4
+    ]
+   ]
+  },
+  "916651354": {
+   "drop_count": 4,
+   "items": [
+    [
+     "p165_uth_2532",
+     55
+    ],
+    [
+     "p165_uth_2538",
+     50
+    ],
+    [
+     "p165_uth_2533",
+     70
+    ],
+    [
+     "p165_uth_3367",
+     65
+    ]
+   ]
+  },
+  "916681958": {
+   "drop_count": 4,
+   "items": [
+    [
+     "p165_prima_strong_arachite_silk",
+     55
+    ],
+    [
+     "p165_prima_spider_carved_jade",
+     60
+    ],
+    [
+     "p165_prima_arachite_silk_cloak",
+     15
+    ],
+    [
+     "Spider-claw_Arrows",
+     5
+    ]
+   ]
+  },
+  "916647092": {
+   "drop_count": 4,
+   "items": [
+    [
+     "p165_prima_strong_arachite_silk",
+     55
+    ],
+    [
+     "p165_prima_spider_carved_jade",
+     60
+    ],
+    [
+     "p165_prima_arachite_silk_cloak",
+     15
+    ],
+    [
+     "Spider-claw_Arrows",
+     5
+    ]
+   ]
+  },
+  "916688450": {
+   "drop_count": 3,
+   "items": [
+    [
+     "p165_prima_bright_stone_willow_dirge_flute",
+     5
+    ],
+    [
+     "p165_prima_pulsing_rotwood_heart",
+     10
+    ],
+    [
+     "p165_prima_supple_willow_branch",
+     30
+    ]
+   ]
+  },
+  "60168125": {
+   "drop_count": 3,
+   "items": [
+    [
+     "p165_uth_37",
+     70
+    ],
+    [
+     "p165_uth_38",
+     60
+    ],
+    [
+     "p165_uth_39",
+     50
+    ]
+   ]
+  },
+  "60162286": {
+   "drop_count": 4,
+   "items": [
+    [
+     "p165_prima_war_torn_baldric",
+     62
+    ],
+    [
+     "p165_prima_ring_of_compliance",
+     62
+    ],
+    [
+     "p165_prima_light_carbide_shackles",
+     60
+    ],
+    [
+     "Mantle_of_Forgotten_Prowess",
+     2
+    ]
+   ]
+  },
+  "60159258": {
+   "drop_count": 3,
+   "items": [
+    [
+     "p165_prima_clump_of_moss",
+     50
+    ],
+    [
+     "p165_uth_139",
+     20
+    ],
+    [
+     "Hardened_Moss_Bracer",
+     2
+    ]
+   ]
+  },
+  "60160149": {
+   "drop_count": 4,
+   "items": [
+    [
+     "p165_prima_war_torn_baldric",
+     62
+    ],
+    [
+     "p165_prima_ring_of_compliance",
+     62
+    ],
+    [
+     "p165_prima_light_carbide_shackles",
+     60
+    ],
+    [
+     "Mantle_of_Forgotten_Prowess",
+     2
+    ]
+   ]
+  },
+  "60161873": {
+   "drop_count": 5,
+   "items": [
+    [
+     "p165_prima_soft_padded_backpack",
+     80
+    ],
+    [
+     "p165_prima_overlord_s_orders",
+     70
+    ],
+    [
+     "p165_drop_6970",
+     20
+    ],
+    [
+     "p165_drop_6971",
+     10
+    ],
+    [
+     "p165_prima_bracelet_of_twisted_silver",
+     5
+    ]
+   ]
+  },
+  "60159041": {
+   "drop_count": 1,
+   "items": [
+    [
+     "p165_prima_orb_of_animation",
+     70
+    ]
+   ]
+  },
+  "60162251": {
+   "drop_count": 6,
+   "items": [
+    [
+     "p165_prima_ivory_handled_skinning_knife",
+     25
+    ],
+    [
+     "p165_prima_smooth_bone_totem",
+     25
+    ],
+    [
+     "p165_prima_pristine_wolf_pelt",
+     25
+    ],
+    [
+     "p165_uth_39",
+     25
+    ],
+    [
+     "p165_prima_smooth_bone_necklace",
+     80
+    ],
+    [
+     "torn_wolf_pelt",
+     80
+    ]
+   ]
+  },
+  "60159251": {
+   "drop_count": 3,
+   "items": [
+    [
+     "p165_uth_23",
+     75
+    ],
+    [
+     "p165_uth_25",
+     50
+    ],
+    [
+     "p165_uth_26",
+     25
+    ]
+   ]
+  },
+  "Tangua": {
+   "drop_count": 2,
+   "items": [
+    [
+     "p165_prima_silver_amethyst_ring",
+     30
+    ],
+    [
+     "Siabrian_Bracer",
+     1
+    ]
+   ]
+  },
+  "916600376": {
+   "drop_count": 5,
+   "items": [
+    [
+     "p165_drop_6981",
+     75
+    ],
+    [
+     "p165_prima_waterproof_satchel",
+     75
+    ],
+    [
+     "p165_drop_6971",
+     10
+    ],
+    [
+     "Sheeries_Fearsome_Shroud",
+     3
+    ],
+    [
+     "Rattling_Sherrie_Beads",
+     1
+    ]
+   ]
+  },
+  "916635343": {
+   "drop_count": 3,
+   "items": [
+    [
+     "p165_prima_changeling_hair",
+     80
+    ],
+    [
+     "p165_prima_jasper_beetle_chitin_necklace",
+     30
+    ],
+    [
+     "p165_prima_changeling_blood",
+     30
+    ]
+   ]
+  },
+  "916638239": {
+   "drop_count": 4,
+   "items": [
+    [
+     "p165_prima_eagle_head_brooch",
+     70
+    ],
+    [
+     "p165_prima_jeweled_scabard",
+     60
+    ],
+    [
+     "p165_prima_siabrian_raider_s_head",
+     2
+    ],
+    [
+     "p165_drop_6989",
+     10
+    ]
+   ]
+  },
+  "916654561": {
+   "drop_count": 3,
+   "items": [
+    [
+     "p165_prima_sharp_wolf_claw",
+     20
+    ],
+    [
+     "chunk_of_wolf_meat",
+     80
+    ],
+    [
+     "p165_prima_pristine_wolf_pelt",
+     70
+    ]
+   ]
+  },
+  "916684882": {
+   "drop_count": 2,
+   "items": [
+    [
+     "p165_prima_jewel_encrusted_eye",
+     80
+    ],
+    [
+     "p165_drop_6978",
+     60
+    ]
+   ]
+  },
+  "Anklebiter": {
+   "drop_count": 1,
+   "items": [
+    [
+     "Crusty_Old_Bracer",
+     3
+    ]
+   ]
+  },
+  "Beomarbhan": {
+   "drop_count": 3,
+   "items": [
+    [
+     "Ancient_Cracked_Stag_Hide",
+     5
+    ],
+    [
+     "Ancient_Stag_Femur",
+     5
+    ],
+    [
+     "Vitriolic_Red_Fluid",
+     5
+    ]
+   ]
+  },
+  "Gashir": {
+   "drop_count": 4,
+   "items": [
+    [
+     "p165_prima_pearl",
+     55
+    ],
+    [
+     "p165_drop_6971",
+     80
+    ],
+    [
+     "Chrome_Diopside",
+     50
+    ],
+    [
+     "p165_drop_6994",
+     50
+    ]
+   ]
+  },
+  "Ick worm": {
+   "drop_count": 1,
+   "items": [
+    [
+     "p165_uth_328",
+     40
+    ]
+   ]
+  },
+  "Master of Pain": {
+   "drop_count": 3,
+   "items": [
+    [
+     "Shimmering_Masterful_Agony_Cap",
+     5
+    ],
+    [
+     "Masterful_Agony_Gloves",
+     5
+    ],
+    [
+     "Masterful_Agony_Robe",
+     5
+    ]
+   ]
+  },
+  "Sister Blythe": {
+   "drop_count": 4,
+   "items": [
+    [
+     "ringofarawn",
+     5
+    ],
+    [
+     "Yellow_Tourmaline",
+     5
+    ],
+    [
+     "p165_drop_6982",
+     4
+    ],
+    [
+     "Kornerupine",
+     3
+    ]
+   ]
+  },
   "siabra escort": {
    "drop_count": 4,
    "items": [

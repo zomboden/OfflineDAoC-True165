@@ -31871,6 +31871,11 @@
         "Mob": "bilious goo",
         "Item": "cq_billious_goo_piece",
         "Chance": 15
+       },
+       {
+        "Mob": "billious goo",
+        "Item": "cq_billious_goo_piece",
+        "Chance": 15
        }
       ]
      }
