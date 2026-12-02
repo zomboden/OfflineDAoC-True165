@@ -8,6 +8,8 @@ import tempfile
 from pathlib import Path
 from zipfile import ZipFile
 
+from content165 import apply_additions, apply_drops
+
 ROOT = Path(__file__).resolve().parents[3]
 CONTENT = ROOT / "runtime" / "true165"
 MIRROR = ROOT / "tools" / "claude-version" / "true165"
@@ -41,10 +43,17 @@ def load_mirrored(filename):
     return content
 
 
+def required_loot():
+    required = {name: items.copy() for name, items in REQUIRED_LOOT.items()}
+    for name, items in json.loads((MIRROR / "required-period-loot.json").read_bytes()).items():
+        required.setdefault(name.casefold(), set()).update(items)
+    return required
+
+
 def check_drops(drops):
     monsters = {name.casefold(): table for name, table in drops["monsters"].items()}
     problems = []
-    for name, required in REQUIRED_LOOT.items():
+    for name, required in required_loot().items():
         table = monsters.get(name, {})
         present = {item for item, chance in table.get("items", []) if chance > 0}
         missing = required - present
@@ -56,7 +65,30 @@ def check_drops(drops):
         raise ValueError("\n".join(problems))
 
 
-def check_quests(rules):
+def check_applied_loot(connection):
+    # Include the mob-to-table link and item row so a manifest-only entry cannot pass.
+    found = {(name.casefold(), item) for name, item in connection.execute(
+        "SELECT M.MobName, L.ItemTemplateID FROM MobXLootTemplate M "
+        "JOIN LootTemplate L ON L.TemplateName = M.LootTemplateName COLLATE NOCASE "
+        "JOIN ItemTemplate I ON I.Id_nb = L.ItemTemplateID COLLATE NOCASE "
+        "WHERE M.DropCount > 0 AND L.Chance > 0 AND L.Count > 0"
+    )}
+    missing = [(name, item) for name, items in required_loot().items()
+               for item in sorted(items) if (name, item) not in found]
+    if missing:
+        raise ValueError("Missing loot after refresh:\n" + "\n".join(f"{name}: {item}" for name, item in missing))
+
+
+def check_devwy():
+    quest_file = ROOT / "runtime" / "server" / "classic-quests.json"
+    quest = json.loads(quest_file.read_bytes())["Quests"]["20694"]
+    drops = quest["Steps"][1]["Custom"]["Drops"]
+    expected = {(name, "cq_billious_goo_piece", 15) for name in ("bilious goo", "billious goo")}
+    if {(drop["Mob"], drop["Item"], drop["Chance"]) for drop in drops} != expected or len(drops) != len(expected):
+        raise ValueError("Devwy's quest must roll once at 15% for either goo spelling")
+
+
+def check_clean_world(rules):
     # Use the clean world schema and old quest values to exercise the upgrade path.
     # A world that already contains the fix would otherwise pass without the rules.
     with tempfile.TemporaryDirectory() as folder:
@@ -66,6 +98,9 @@ def check_quests(rules):
                 shutil.copyfileobj(source, target)
         connection = sqlite3.connect(database)
         try:
+            apply_additions(connection, str(CONTENT))
+            apply_drops(connection, CONTENT / "drops165.json")
+            check_applied_loot(connection)
             for quest_id, level in OLD_EPIC_CAPS.items():
                 connection.execute("UPDATE DataQuest SET MaxLevel=? WHERE ID=?", (level, quest_id))
             for quest_id in ACADEMY_QUESTS:
@@ -92,8 +127,10 @@ def check_quests(rules):
 
 def main():
     check_drops(load_mirrored("drops165.json"))
-    check_quests(load_mirrored("true165-rules.json"))
-    print("Verified the Tepok's Mine loot, Academy handoff, and epic prerequisite level caps.")
+    check_clean_world(load_mirrored("true165-rules.json"))
+    check_devwy()
+    count = sum(map(len, required_loot().values()))
+    print(f"Verified {count} protected loot pairs, Devwy's quest, the Academy handoff and epic quest caps.")
 
 
 if __name__ == "__main__":

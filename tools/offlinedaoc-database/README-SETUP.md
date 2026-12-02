@@ -13,7 +13,7 @@ In the OfflineDAoC-True165 repository the tool lives at `tools/offlinedaoc-datab
 `maps/` and `icons/` (they are made from the game files on your PC). Build them once, then open `index.html`.
 
 For a ready-to-run copy, unpack the [updated Offline Database](https://github.com/zomboden/OfflineDAoC-True165/releases/download/v1.1/OfflineDAoC-True165-1.2-preview-Offline-Database.zip)
-and open its `index.html`. It includes the restored Tepok's Mine loot, the documented drops added for 1.2, and the epic quest corrections.
+and open its `index.html`. It includes the restored Tepok's Mine loot, the 156 additional period-backed drops from the December 2 audit, and the epic quest corrections.
 
 ## What you need
 - Python 3.10+ with Pillow and numpy (`pip install pillow numpy`).

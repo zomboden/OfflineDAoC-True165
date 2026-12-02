@@ -4,12 +4,14 @@ on:
   push:
     paths:
       - 'runtime/true165/**'
+      - 'runtime/server/classic-quests.json'
       - 'tools/claude-version/true165/**'
       - 'database/opendaoc-165.sqlite3.zip'
       - '.github/workflows/content-regressions.yml'
   pull_request:
     paths:
       - 'runtime/true165/**'
+      - 'runtime/server/classic-quests.json'
       - 'tools/claude-version/true165/**'
       - 'database/opendaoc-165.sqlite3.zip'
       - '.github/workflows/content-regressions.yml'

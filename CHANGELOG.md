@@ -8,6 +8,7 @@ The newest version is first.
 
 - Added 156 period-backed drops across 49 ordinary, named, and scripted monsters. Existing item stats and vendor values carry over. 11 rates are estimates where period sources name the item but give no rate.
 - The Devwy Billious Goo Pieces kill task now recognizes both live goo spellings at the existing 15% quest-drop chance.
+- Content checks protect the recent period loot additions and verify their table links in a refreshed world. The OfflineDAoC Database preview includes the restored drops.
 - Added 25 Prima Atlas drops across nine monsters in Bog of Cullen, Myrkwood Forest, Black Mountains South, Tepok's Mine, Nisse's Lair, and Hadrian's Wall. Cave lion pelts are scoped to the Tepok's Mine spawn. The cave fisher and cave lion use the lowest documented rates across their level bands, rounded to whole percentages.
 - Dark Bishop Burhoff in Avalon Marsh drops his skull and gems at the Prima Atlas rates, and the documented Scepter of Intellect at an estimated 5%.
 - Restored nine missing drops in Tepok's Mine, including Goblin Imperator's armor, pike and ring, and Overseer Tepok's robe.
