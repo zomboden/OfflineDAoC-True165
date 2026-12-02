@@ -21,10 +21,11 @@ namespace DOL.GS.Tests
         public void DatabaseNotesAreHidden(string description, bool shown) =>
             Assert.That(ItemTooltip165.ShowsDescription(description), Is.EqualTo(shown));
 
-        [TestCase(eObjectType.PolearmWeapon, eInventorySlot.TwoHandWeapon, 0, 1, "Polearm Weapon", "Two-Handed")]
-        [TestCase(eObjectType.TwoHandedWeapon, eInventorySlot.TwoHandWeapon, 2, 1, "2-Handed Weapon", "Two-Handed")]
-        [TestCase(eObjectType.ThrustWeapon, eInventorySlot.LeftHandWeapon, 0, 2, "Thrusting Weapon", "Usable in Left Hand")]
-        [TestCase(eObjectType.SlashingWeapon, eInventorySlot.RightHandWeapon, 2, 0, "Slashing Weapon", null)]
+        [TestCase(eObjectType.PolearmWeapon, eInventorySlot.TwoHandWeapon, 0, 1, "Polearm Weapon", "Weapon Use: Two-Handed")]
+        [TestCase(eObjectType.TwoHandedWeapon, eInventorySlot.TwoHandWeapon, 2, 1, "2-Handed Weapon", "Weapon Use: Two-Handed")]
+        [TestCase(eObjectType.ThrustWeapon, eInventorySlot.LeftHandWeapon, 0, 2, "Thrusting Weapon", "Weapon Use: One-Handed (Either Hand)")]
+        [TestCase(eObjectType.SlashingWeapon, eInventorySlot.RightHandWeapon, 2, 0, "Slashing Weapon", "Weapon Use: One-Handed (Main Hand)")]
+        [TestCase(eObjectType.Blades, eInventorySlot.RightHandWeapon, 0, 0, "Blades Weapon", "Weapon Use: One-Handed (Main Hand)")]
         public void WeaponDetailsMatchTheServerEquipSlot(eObjectType type, eInventorySlot slot, int storedHand,
             int handFlag, string family, string hand)
         {
@@ -32,6 +33,18 @@ namespace DOL.GS.Tests
             ItemTooltip165.AddWeaponDetails(lines, (int)type, (int)slot);
             Assert.That(lines, Is.EqualTo(hand == null ? new[] { family } : new[] { family, hand }));
             Assert.That(ItemTooltip165.WeaponHandFlag((int)type, (int)slot, storedHand), Is.EqualTo(handFlag));
+        }
+
+        [TestCase(eObjectType.Staff, eInventorySlot.TwoHandWeapon, 2)]
+        [TestCase(eObjectType.MaulerStaff, eInventorySlot.TwoHandWeapon, 2)]
+        [TestCase(eObjectType.Longbow, eInventorySlot.DistanceWeapon, 1)]
+        [TestCase(eObjectType.Thrown, eInventorySlot.RightHandWeapon, 1)]
+        public void StaffAndRangedDetailsKeepTheirExistingLabels(eObjectType type, eInventorySlot slot, int lineCount)
+        {
+            var lines = new List<string>();
+            ItemTooltip165.AddWeaponDetails(lines, (int)type, (int)slot);
+            Assert.That(lines, Has.Count.EqualTo(lineCount));
+            Assert.That(lines, Has.None.StartsWith("Weapon Use:"));
         }
 
         [Test]

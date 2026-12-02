@@ -4,6 +4,8 @@ The newest version is first.
 
 ## 1.2 (coming next)
 
+- Melee weapon tooltips and right-click details identify main-hand, either-hand, and two-handed weapons beside the weapon type.
+
 - Added 156 period-backed drops across 49 ordinary, named, and scripted monsters. Existing item stats and vendor values carry over. 11 rates are estimates where period sources name the item but give no rate.
 - The Devwy Billious Goo Pieces kill task now recognizes both live goo spellings at the existing 15% quest-drop chance.
 - Added 25 Prima Atlas drops across nine monsters in Bog of Cullen, Myrkwood Forest, Black Mountains South, Tepok's Mine, Nisse's Lair, and Hadrian's Wall. Cave lion pelts are scoped to the Tepok's Mine spawn. The cave fisher and cave lion use the lowest documented rates across their level bands, rounded to whole percentages.

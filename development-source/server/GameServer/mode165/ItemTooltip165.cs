@@ -56,10 +56,28 @@ namespace DOL.GS
             };
             lines.Add($"{family} Weapon");
 
-            if (slot == (int)eInventorySlot.LeftHandWeapon)
-                lines.Add("Usable in Left Hand");
-            else if (slot == (int)eInventorySlot.TwoHandWeapon)
-                lines.Add("Two-Handed");
+            var type = (eObjectType)objectType;
+            var equipSlot = (eInventorySlot)slot;
+            if (type is eObjectType.Staff or eObjectType.MaulerStaff or eObjectType.Fired
+                or eObjectType.Longbow or eObjectType.Crossbow or eObjectType.CompositeBow
+                or eObjectType.RecurvedBow or eObjectType.Thrown)
+            {
+                if (equipSlot == eInventorySlot.LeftHandWeapon)
+                    lines.Add("Usable in Left Hand");
+                else if (equipSlot == eInventorySlot.TwoHandWeapon)
+                    lines.Add("Two-Handed");
+                return;
+            }
+
+            string weaponUse = equipSlot switch
+            {
+                eInventorySlot.RightHandWeapon => "One-Handed (Main Hand)",
+                eInventorySlot.LeftHandWeapon => "One-Handed (Either Hand)",
+                eInventorySlot.TwoHandWeapon => "Two-Handed",
+                _ => null
+            };
+            if (weaponUse != null)
+                lines.Add($"Weapon Use: {weaponUse}");
         }
 
         private static string _disabledSource;
