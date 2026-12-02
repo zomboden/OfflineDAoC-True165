@@ -596,7 +596,10 @@ def main():
                       % (with_table, len(bad), scripted_n, scripted_loot), bad)
         # item source bits against drops and merchants
         if items and "src" in items[0]:
-            dropped = {str(r[0]).lower() for k, v in mobs_d.items() if not v.get("s") for r in (v.get("d") or [])}
+            # A numeric loot table is a world source when a placed monster uses that template.
+            spawned_templates = dr.get("templateNames", {})
+            dropped = {str(item).lower() for item, sources in dr["byItem"].items()
+                       if any(len(source) < 4 or source[0] in spawned_templates for source in sources)}
             flagged = {str(it["id"]).lower() for it in items if it["src"] & 1}
             by_script = {str(r[0]).lower() for k, v in mobs_d.items() if v.get("s") for r in (v.get("d") or [])}
             flagged_s = {str(it["id"]).lower() for it in items if it["src"] & 128}

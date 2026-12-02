@@ -556,7 +556,7 @@ def collect_sources(con, item_ids, out_dir):
             got.add(key)
         return got
     reached, missing_items = set(), set()
-    for key in names:
+    for key in live_names:
         reached |= tables_of(key, True)
     for key in live_templates:
         reached |= tables_of(key, False)
@@ -578,17 +578,17 @@ def collect_sources(con, item_ids, out_dir):
         script_from = "data/mobs.js, table scripted (%d script-made monsters)" % len(script_names)
     script_tables, dead_tables = [], []
     for key in sorted(set(mobx) | set(loot)):
-        if key in names or key in live_templates:
+        if key in live_names or key in live_templates:
             continue
-        tabs = tables_of(key, True) - reached
-        if not tabs:
-            continue
-        if (key in script_names) if script_names is not None else (key in script_literals):
+        from_script = key in script_names if script_names is not None else key in script_literals
+        is_script = key in quest_spawn_names or from_script
+        tabs = tables_of(key, True)
+        if is_script and tabs:
             script_tables.append(key)
             for t in tabs:
                 for item in loot[t]:
                     add(item, SRC_SCRIPT)
-        else:
+        elif tabs - reached:
             dead_tables.append(key)
     stats["scriptFrom"] = script_from
     stats["lootTemplates"], stats["lootTemplatesReached"] = len(loot), len(reached)
