@@ -2,6 +2,31 @@
  "source": "True 1.65 drops pass 2 (2026-10-31): Uthgard measured drops (realm-matched) + period Allakhazam Known Loot and item pages; estimates marked in fix/drops/REPORT.md + coin-only sweep (period comments/variants, 2026-10-31) + Uthgard-built items for coin-only monsters + period kill-task items restored to the monsters that dropped them (owner 2026-11-01; killtask_drops_restored.json) + Prima Atlas loot (2026-11-02) + Prima batch 2026-11-07 (Atlas drops of the new monsters and of the Atlas items built)",
  "min_kills": 20,
  "monsters": {
+  "Dark Bishop Burhoff": {
+   "drop_count": 5,
+   "items": [
+    [
+     "p165_prima_dark_skull",
+     80
+    ],
+    [
+     "p165_drop_6969",
+     30
+    ],
+    [
+     "p165_drop_6971",
+     10
+    ],
+    [
+     "p165_prima_pearl",
+     1
+    ],
+    [
+     "ScepterOfIntellect",
+     5
+    ]
+   ]
+  },
   "goblin imperator": {
    "drop_count": 2,
    "items": [
