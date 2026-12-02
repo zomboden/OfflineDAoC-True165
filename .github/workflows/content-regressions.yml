@@ -1,0 +1,26 @@
+name: True 1.65 content regressions
+
+on:
+  push:
+    paths:
+      - 'runtime/true165/**'
+      - 'tools/claude-version/true165/**'
+      - 'database/opendaoc-165.sqlite3.zip'
+      - '.github/workflows/content-regressions.yml'
+  pull_request:
+    paths:
+      - 'runtime/true165/**'
+      - 'tools/claude-version/true165/**'
+      - 'database/opendaoc-165.sqlite3.zip'
+      - '.github/workflows/content-regressions.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check-content:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check required loot and epic quest rules
+        run: python3 tools/claude-version/true165/check_content_regressions.py

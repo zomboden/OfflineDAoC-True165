@@ -49,6 +49,9 @@ Not in the repository, and needed only by some tools:
 
 ## 1. Build and test
 
+Before packaging or applying a True 1.65 content update, run `python tools/claude-version/true165/check_content_regressions.py` from the repository root. GitHub Actions runs the same read-only source check when the content changes. It exercises the old epic quest values in a temporary clean world and checks the restored Tepok loot and both manifest copies.
+
+
 You need the .NET 10 SDK (the dev builds use 10.0.11).
 
 ```
