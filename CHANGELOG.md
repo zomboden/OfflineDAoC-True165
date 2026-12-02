@@ -4,6 +4,7 @@ The newest version is first.
 
 ## 1.2 (coming next)
 
+- Added 25 Prima Atlas drops across nine monsters in Bog of Cullen, Myrkwood Forest, Black Mountains South, Tepok's Mine, Nisse's Lair, and Hadrian's Wall. Cave lion pelts are scoped to the Tepok's Mine spawn. The cave fisher and cave lion use the lowest documented rates across their level bands, rounded to whole percentages.
 - Dark Bishop Burhoff in Avalon Marsh drops his skull and gems at the Prima Atlas rates, and the documented Scepter of Intellect at an estimated 5%.
 - Restored nine missing drops in Tepok's Mine, including Goblin Imperator's armor, pike and ring, and Overseer Tepok's robe.
 - Added 28 period-documented drops across 11 other monsters using existing item templates. Drop rates without period values are estimates. The whole-percent loot table rounds fractional Atlas rates to the nearest supported positive rate.

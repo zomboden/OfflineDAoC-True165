@@ -2,6 +2,151 @@
  "source": "True 1.65 drops pass 2 (2026-10-31): Uthgard measured drops (realm-matched) + period Allakhazam Known Loot and item pages; estimates marked in fix/drops/REPORT.md + coin-only sweep (period comments/variants, 2026-10-31) + Uthgard-built items for coin-only monsters + period kill-task items restored to the monsters that dropped them (owner 2026-11-01; killtask_drops_restored.json) + Prima Atlas loot (2026-11-02) + Prima batch 2026-11-07 (Atlas drops of the new monsters and of the Atlas items built)",
  "min_kills": 20,
  "monsters": {
+  "siabra escort": {
+   "drop_count": 4,
+   "items": [
+    [
+     "Ruby_Death_Bringer",
+     1
+    ],
+    [
+     "p165_prima_vial_of_elven_essence",
+     25
+    ],
+    [
+     "p165_prima_emerald_dust",
+     25
+    ],
+    [
+     "p165_prima_sapphire_dust",
+     25
+    ]
+   ]
+  },
+  "undead armswoman": {
+   "drop_count": 2,
+   "items": [
+    [
+     "Decaying_Hammer",
+     1
+    ],
+    [
+     "Decayed_Bone_Ring",
+     1
+    ]
+   ]
+  },
+  "Goblin Lord": {
+   "drop_count": 4,
+   "items": [
+    [
+     "p165_uth_688",
+     24
+    ],
+    [
+     "p165_prima_flask_of_whiskey",
+     16
+    ],
+    [
+     "p165_uth_2307",
+     8
+    ],
+    [
+     "p165_uth_691",
+     8
+    ]
+   ]
+  },
+  "angler": {
+   "drop_count": 2,
+   "items": [
+    [
+     "p165_prima_angler_leg_tip",
+     18
+    ],
+    [
+     "p165_prima_angler_poison_sac",
+     5
+    ]
+   ]
+  },
+  "cave fisher": {
+   "drop_count": 2,
+   "items": [
+    [
+     "p165_prima_cave_fisher_leg_tip",
+     16
+    ],
+    [
+     "p165_prima_cave_fisher_poison_sac",
+     4
+    ]
+   ]
+  },
+  "12418": {
+   "drop_count": 2,
+   "items": [
+    [
+     "p165_prima_cave_lion_pelt",
+     20
+    ],
+    [
+     "p165_prima_pristine_cave_lion_pelt",
+     2
+    ]
+   ]
+  },
+  "mature sand lizard": {
+   "drop_count": 2,
+   "items": [
+    [
+     "p165_prima_sand_lizard_leg",
+     44
+    ],
+    [
+     "p165_prima_sand_lizard_tail",
+     44
+    ]
+   ]
+  },
+  "sand lizard hatchling": {
+   "drop_count": 2,
+   "items": [
+    [
+     "p165_prima_sand_lizard_leg",
+     21
+    ],
+    [
+     "p165_prima_sand_lizard_tail",
+     21
+    ]
+   ]
+  },
+  "ceriallen": {
+   "drop_count": 5,
+   "items": [
+    [
+     "p165_prima_celtic_bracelet",
+     29
+    ],
+    [
+     "p165_prima_ornamental_necklace",
+     24
+    ],
+    [
+     "p165_prima_keltoi_crafted_belt",
+     19
+    ],
+    [
+     "p165_prima_traveling_backpack",
+     14
+    ],
+    [
+     "p165_prima_thick_rope",
+     10
+    ]
+   ]
+  },
   "Dark Bishop Burhoff": {
    "drop_count": 5,
    "items": [
