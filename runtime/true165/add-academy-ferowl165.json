@@ -1,0 +1,27 @@
+{
+ "table": "Mob",
+ "key": "Mob_ID",
+ "reason": "Academy epic: persist the existing Academy_50 scripted Master Ferowl placement in Cotswold (period Allakhazam NPC 3676 and CapnBry 1587). Academy_50 reuses this NPC at script load.",
+ "rows": [
+  {
+   "Mob_ID": "00071201-0000-4000-8000-000000006176",
+   "ClassType": "DOL.GS.GameNPC",
+   "Name": "Master Ferowl",
+   "X": 559461,
+   "Y": 510653,
+   "Z": 2712,
+   "Heading": 3607,
+   "Region": 1,
+   "Model": 61,
+   "Size": 51,
+   "Level": 40,
+   "Realm": 1,
+   "AggroLevel": 0,
+   "AggroRange": 0,
+   "Speed": 200,
+   "Gender": 1,
+   "PackageID": "true165-academy-ferowl",
+   "LastTimeRowUpdated": "2026-12-01 00:00:00"
+  }
+ ]
+}

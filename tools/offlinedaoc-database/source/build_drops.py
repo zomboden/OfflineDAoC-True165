@@ -553,7 +553,18 @@ def main():
     money_drop = float(d["props"].get("money_drop", "1"))
     chances = [c for t in d["loot"].values() for c, _n in t.values()]
     assert min(chances) > 0 and max(chances) <= 100, "a LootTemplate chance outside 1..100 (timed XP items or dead rows)"
-    assert not any(k.isdigit() for k in d["mobx"]), "MobXLootTemplate keyed by NpcTemplate id (LootGeneratorTemplate.cs:262)"
+    # Template-keyed loot supersedes the name table for the individual spawn.
+    # Keep the tables separate so the site can show the right per-kill chance for each variant.
+    template_names = collections.defaultdict(set)
+    for spawn in d["spawns"]:
+        tid = spawn["NPCTemplateID"]
+        key = str(tid)
+        if key not in d["mobx"]:
+            continue
+        for template in d["templates"].get(tid, ()):
+            name = template["Name"] if template["ReplaceMobValues"] else spawn["Name"]
+            if name:
+                template_names[key].add(name.lower())
     assert d["lt_missing_item"] == 0, "LootTemplate rows naming a missing item: %d" % d["lt_missing_item"]
     for t in d["loot"].values():
         for item in t:
@@ -834,6 +845,7 @@ def main():
         },
         "mobs": mobs_out,
         "unspawned": unspawned_out,
+        "templateNames": {key: sorted(names) for key, names in sorted(template_names.items())},
         "byItem": dict(sorted(by_item.items(), key=lambda kv: kv[0].lower())),
         "quests": quest_names,
     }

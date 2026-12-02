@@ -2,6 +2,210 @@
  "source": "True 1.65 drops pass 2 (2026-10-31): Uthgard measured drops (realm-matched) + period Allakhazam Known Loot and item pages; estimates marked in fix/drops/REPORT.md + coin-only sweep (period comments/variants, 2026-10-31) + Uthgard-built items for coin-only monsters + period kill-task items restored to the monsters that dropped them (owner 2026-11-01; killtask_drops_restored.json) + Prima Atlas loot (2026-11-02) + Prima batch 2026-11-07 (Atlas drops of the new monsters and of the Atlas items built)",
  "min_kills": 20,
  "monsters": {
+  "goblin imperator": {
+   "drop_count": 2,
+   "items": [
+    [
+     "Fire-forged_Pike",
+     4
+    ],
+    [
+     "Hob_Hunter_Ring",
+     1
+    ],
+    [
+     "Woebegone_Miner_Boots",
+     15
+    ],
+    [
+     "Woebegone_Miner_Gauntlets",
+     4
+    ],
+    [
+     "Woebegone_Miner_Helm",
+     2
+    ],
+    [
+     "Woebegone_Miner_Leggings",
+     4
+    ],
+    [
+     "Woebegone_Miner_Sleeves",
+     15
+    ],
+    [
+     "Woebegone_Miner_Vest",
+     2
+    ]
+   ]
+  },
+  "frit": {
+   "drop_count": 2,
+   "items": [
+    [
+     "3_Worn_Jewel_Dusted_Boots",
+     5
+    ],
+    [
+     "Worn_Jewel_Dusted_Pants",
+     5
+    ],
+    [
+     "3_Worn_Jewel_Dusted_Sleeves",
+     5
+    ],
+    [
+     "3_Worn_Jewel_Pierced_Gloves",
+     5
+    ],
+    [
+     "3_Worn_Jewel_Pierced_Helm",
+     5
+    ],
+    [
+     "3_Worn_Jewel_Pierced_Jerkin",
+     5
+    ],
+    [
+     "3_Worn_Jewel_Spiked_Boots",
+     5
+    ],
+    [
+     "3_Worn_Jewel_Spiked_Helm",
+     5
+    ],
+    [
+     "3_Worn_Jewel_Spiked_Leggings",
+     5
+    ],
+    [
+     "3_Worn_Jewel_Spiked_Sleeves",
+     5
+    ],
+    [
+     "3_Worn_Jewel_Spiked_Vest",
+     5
+    ]
+   ]
+  },
+  "borwyr the cursed": {
+   "drop_count": 1,
+   "items": [
+    [
+     "Silvered_Drakescale_Gauntlets",
+     5
+    ]
+   ]
+  },
+  "nodin": {
+   "drop_count": 1,
+   "items": [
+    [
+     "Opposition_Pin",
+     4
+    ],
+    [
+     "Shimmering_Dark_Mattock",
+     5
+    ]
+   ]
+  },
+  "12964": {
+   "drop_count": 1,
+   "items": [
+    [
+     "Fallen_Guardsmans_Sword",
+     1
+    ],
+    [
+     "fallenguardsmansshield",
+     1
+    ],
+    [
+     "symbolofloyalty",
+     1
+    ]
+   ]
+  },
+  "woodeworm": {
+   "drop_count": 1,
+   "items": [
+    [
+     "gnarledwitherwoodstaff",
+     2
+    ]
+   ]
+  },
+  "soth": {
+   "drop_count": 1,
+   "items": [
+    [
+     "Glowing_Soul_Gem",
+     8
+    ]
+   ]
+  },
+  "yog": {
+   "drop_count": 1,
+   "items": [
+    [
+     "Glowing_Soul_Gem",
+     8
+    ]
+   ]
+  },
+  "hastur": {
+   "drop_count": 1,
+   "items": [
+    [
+     "Glowing_Soul_Gem",
+     8
+    ]
+   ]
+  },
+  "giant lemer": {
+   "drop_count": 3,
+   "items": [
+    [
+     "p165_prima_giant_lemer_head",
+     80
+    ],
+    [
+     "p165_prima_giant_lemer_paw",
+     30
+    ],
+    [
+     "p165_prima_lemer_tail",
+     75
+    ]
+   ]
+  },
+  "916613231": {
+   "drop_count": 3,
+   "items": [
+    [
+     "p165_prima_bag_of_foul_smelling_herbs",
+     70
+    ],
+    [
+     "p165_uth_899",
+     70
+    ],
+    [
+     "p165_uth_898",
+     80
+    ]
+   ]
+  },
+  "drakoran raider": {
+   "drop_count": 1,
+   "items": [
+    [
+     "Energybender_Barbed_Chain",
+     5
+    ]
+   ]
+  },
   "Remandun den Laerd": {
     "drop_count": 2,
     "items": [
@@ -42694,6 +42898,10 @@
     [
      "Water_Opal",
      8
+    ],
+    [
+     "Robe_of_the_Overseer",
+     35
     ]
    ]
   },

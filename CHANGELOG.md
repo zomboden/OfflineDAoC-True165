@@ -4,6 +4,14 @@ The newest version is first.
 
 ## 1.2 (coming next)
 
+- Restored nine missing drops in Tepok's Mine, including Goblin Imperator's armor, pike and ring, and Overseer Tepok's robe.
+- Added 28 period-documented drops across 11 other monsters using existing item templates. Drop rates without period values are estimates. The whole-percent loot table rounds fractional Atlas rates to the nearest supported positive rate.
+- Restored La Morti Parla's Master Ferowl handoff and Cotswold map marker, and restored level-50 access to the three epic prerequisite quest lines.
+- Bards take priority on equal-rank shared base buffs, leaving Druid concentration for spec buffs. Druids cover the bases when the Bard is unavailable.
+- The mini-group stance button has its own space above the health bars so clicks on the bars select group members.
+- Ordinary frontier parties vary their size based on the compatible bots available. Sparse pairs still form, but potential recruits can stay free longer for larger parties.
+- The Offline Database lists template-specific drops separately so matching NPC names do not imply shared loot.
+
 - Assault parties at Dun Murdaigean and Thidranki Faste focus on the leader's guard target and can regroup once if they get separated.
 - Thidranki assault parties retry a failed inner-gate approach from a different reachable spot. Abermenai logs how many bots reached the rally and are ready to attack.
 - RvR deaths of gamebots announce who killed them. Other characters' death messages have their own **Others' Death** chat filter, off by default in both chat windows.

@@ -590,6 +590,10 @@
       items.forEach(function (it) { try { if (WG.item && WG.item.norm) WG.item.norm(it); } catch (e) {} byId.set(it.id, it); });
       var D = {mobs: d.mobs || {}, unspawned: d.unspawned || {}, quests: d.quests || {}, meta: d.meta || {}, hasItems: items.length > 0,
                of: function (key) { return D.mobs[key] || D.unspawned[key] || null; },      // script-made monsters are under "unspawned"
+               variants: function (key) {
+                 var names = d.templateNames || {};
+                 return Object.keys(names).filter(function (id) { return names[id].includes(key) && D.unspawned[id]; });
+               },
                flags: d.meta && d.meta.flags || {always: 1, quest: 2, never: 4, realm: 8},
                item: function (id) { return byId.get(id) || {id: id, name: String(id), level: 0, missing: true}; }};
       /* The gear a kind drops that my character can use, best first by the server's gear value (app/lib/upgrade.js,

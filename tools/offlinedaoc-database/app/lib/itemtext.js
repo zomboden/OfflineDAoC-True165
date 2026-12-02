@@ -361,7 +361,10 @@
           var e = list[j], key = e[0], fl = e[2] || 0, mark = e[3] || 0, un = mark === 1, row = dropRow(key, un, id);
           var chance = e[1];
           if (realm && row && Array.isArray(row[4])) chance = row[4][realm - 1];
-          var kind = un ? null : anyKind(key), zl = kind ? kind.zoneIds : [], near = true;
+          var templateNames = (D.templateNames || {})[key];
+          var kind = templateNames ? anyKind(templateNames[0]) : (un ? null : anyKind(key));
+          if (kind && templateNames) un = false;
+          var zl = kind ? kind.zoneIds : [], near = true;
           if (realm && zl.length && zoneById.size) {      // zones of your realm (or of no realm: Darkness Falls ...) first
             var mine = zl.filter(inRealm(realm));
             near = mine.length > 0;
@@ -372,7 +375,7 @@
           // "npc" = stands in the world but mobs.js does not list it as a monster to hunt (realm or peaceful NPC);
           // "absent" = mark 1, a loot table nothing in this world uses
           var where = un ? "absent" : (mark === 2 || (kind && kind.scripted)) ? "script" : kind ? "monster" : "npc";
-          out.push({key: key, kind: kind, where: where, zones: zl, near: near, unspawned: un, chance: chance, base: e[1], n: row ? row[2] : 1, flags: fl,
+          out.push({key: key, kind: kind, template: templateNames ? key : "", where: where, zones: zl, near: near, unspawned: un, chance: chance, base: e[1], n: row ? row[2] : 1, flags: fl,
             always: !!(fl & 1), quest: !!(fl & 2), never: !!(fl & 4), locked: !!(fl & 8),
             quests: row && row[5] ? row[5].map(function (q) { return dQuests[q] || ("quest " + q); }) : null});
         }

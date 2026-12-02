@@ -1785,11 +1785,12 @@ public static partial class AutonomousBotGroupCoordinator
             bool stealthLeader = classicWarband && AutonomousRvrStealthers.PrefersSolo(leader);
             if (stealthLeader && !AutonomousRvrStealthers.FormsDuo(leader.DatabaseID))
                 continue;
+            double sizeRoll = warbandRules && !stealthLeader ? Random.Shared.NextDouble() : 0;
             int rolledSize = warbandRules
                 ? stealthLeader ? 2
                 : classicWarband
-                    ? AutonomousRvrStaging.RollClassicWarbandSize(largestAllowed, Random.Shared.NextDouble())
-                    : AutonomousRvrStaging.RollWarbandSize(largestAllowed, Random.Shared.NextDouble())
+                    ? AutonomousRvrStaging.RollClassicWarbandSize(largestAllowed, sizeRoll)
+                    : AutonomousRvrStaging.RollWarbandSize(largestAllowed, sizeRoll)
                 : 8;
             if (rolledSize == 1)
                 continue;
@@ -1824,6 +1825,16 @@ public static partial class AutonomousBotGroupCoordinator
             }
             else if (classicWarband)
             {
+                // Keep small frontier parties possible, but give clustered roamers a chance to
+                // assemble before nearby leaders commit them to separate pairs.
+                if (objectiveKind == eAutonomousObjectiveKind.RvR)
+                {
+                    int attainableSize = Math.Min(largestAllowed, compatiblePool.Length + 1);
+                    if (attainableSize < 2 || attainableSize == 2 && Random.Shared.NextDouble() < 0.5)
+                        continue;
+                    rolledSize = AutonomousRvrStaging.RollClassicWarbandSize(attainableSize, sizeRoll);
+                }
+
                 // A healer first, then a speed class and a crowd-control class, then the closest levels;
                 // a short pool forms a smaller warband rather than none.
                 compatible = AutonomousRvrStaging.ChooseWarbandMembers(leader, compatiblePool, rolledSize,

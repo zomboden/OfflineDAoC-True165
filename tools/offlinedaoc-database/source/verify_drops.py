@@ -100,13 +100,8 @@ def load_model(con):
     for r in con.execute("select MobName, LootTemplateName, DropCount from MobXLootTemplate order by rowid"):
         mxlt.setdefault(r["MobName"].lower(), []).append((r["MobName"], r["LootTemplateName"], int(r["DropCount"])))
     m["mxlt"] = mxlt
-    # C :262  a row keyed by an NPC template id would take priority over the name; there are none
-    tids = {str(r[0]) for r in con.execute("select TemplateId from NpcTemplate")}
-    clash = sorted(k for k in mxlt if k in tids)
-    if clash:
-        used = [k for k in clash if con.execute("select 1 from Mob where NPCTemplateID = ? limit 1", (int(k),)).fetchone()]
-        if used:
-            raise Broken("MobXLootTemplate rows keyed by NPC template id exist (%s): rule C :262 must be modelled" % used[:5])
+    # Template-keyed tables have independent roll plans, checked under their numeric keys.
+    # This is the same table the server selects ahead of a spawn's name (C :262).
 
     # B  generators
     gens = [(r["LootGeneratorClass"], r["ExclusivePriority"], r["MobName"], r["MobGuild"], r["MobFaction"], r["RegionID"])

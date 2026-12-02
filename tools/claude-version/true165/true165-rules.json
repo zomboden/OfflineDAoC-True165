@@ -52820,6 +52820,14 @@
   {
    "sql": "UPDATE ItemUnique SET Type_Damage=3 WHERE (lower(Id_nb) IN ('rowan_tower_shield3', 'heartwood_tower_shield3', 'runewood_reinforced_tower_shield3') OR lower(substr(Id_nb,1,20))='rowan_tower_shield3#' OR lower(substr(Id_nb,1,24))='heartwood_tower_shield3#' OR lower(substr(Id_nb,1,34))='runewood_reinforced_tower_shield3#') AND Realm=3 AND Object_Type=42 AND COALESCE(Type_Damage,0)=0",
    "reason": "Hibernian crafted tower shields match the large shield size of the other material tiers; correct existing crafted copies"
+  },
+  {
+   "sql": "UPDATE DataQuest SET TargetName = replace(TargetName, '|Master Gerol;1|', '|Master Ferowl;1|') WHERE ID IN (20416,20417,20418) AND Name = 'La Morti Parla'",
+   "reason": "Issue 10: La Morti Parla step 5 uses Master Ferowl in Cotswold (Allakhazam quest 209), matching the journal"
+  },
+  {
+   "sql": "UPDATE DataQuest SET MaxLevel = 50 WHERE ID IN (20228,20229,20230,20231,20251,20252,20253,20254,21021,21022) AND MaxLevel < 50",
+   "reason": "Epic access: required Connla's Well, Strange Matters Indeed and Darksong's Dirge remain available through level 50 as a quality-of-life exception"
   }
  ]
 }

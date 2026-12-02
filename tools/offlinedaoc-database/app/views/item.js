@@ -190,6 +190,7 @@
       var out = [];
       if (r.t === "q") out.push(h("span.wg-warn", {title: "Put in your backpack by the quest, only while you are on it"}, "quest: " + r.quest));
       if (r.d && r.d.quest) out.push(h("span.wg-warn", {title: "Falls only while you are on the quest"}, "quest" + (r.d.quests ? ": " + r.d.quests.join(", ") : "")));
+      if (r.d && r.d.template) out.push(h("span.wg-dim", "Spawn template " + r.d.template));
       if (r.d && r.d.n > 1) out.push(h("span.wg-dim", (out.length ? " · " : "") + r.d.n + " at a time"));
       var wh = r.d ? r.d.where : (r.kind ? (r.kind.scripted ? "script" : "monster") : "npc");
       if (wh !== "monster") out.push(h("span.wg-dim", {title: I.whereText(wh, r.kind)}, (out.length ? " · " : "") + (wh === "script" ? "made by a script" : wh === "absent" ? "not in the world" : "not a monster you can hunt")));

@@ -94,13 +94,19 @@
         WG.clear(dropBox);
         var kd = D.of(k.key), realm = WG.me.realm || 0, FL = D.flags;
         if (!kd) { dropBox.appendChild(h("div.wg-empty", k.scripted ? "No loot table carries this monster's name: it drops no items." : "The drop data has no entry for this monster.")); return; }
-        var rows = (kd.d || []).map(function (r) {
+        var tables = [{id: "", loot: kd}].concat(D.variants(k.key).map(function (id) {
+          return {id: id, loot: D.of(id)};
+        }));
+        var rows = tables.flatMap(function (table) {
+          return (table.loot.d || []).map(function (r) {
           var it = D.item(r[0]), mine = Array.isArray(r[4]) && realm ? r[4][realm - 1] : r[1];
           return {it: it, name: it.name, level: it.level || 0, chance: mine, base: r[1], n: r[2] || 1, flags: r[3] || 0, byRealm: Array.isArray(r[4]) ? r[4] : null,
-                  quests: (r[5] || []).map(function (id) { return D.quests[id] || "quest " + id; })};
+                  template: table.id, quests: (r[5] || []).map(function (id) { return D.quests[id] || "quest " + id; })};
+          });
         });
         // the lines above the table: coin, one-time drops, quest hand-overs, what never drops
         var lines = [];
+        if (tables.length > 1) lines.push(ui.note("Drops marked with a spawn template apply only to that variant.", "info"));
         if (kd.none) {
           var nn = kd.none;
           lines.push(ui.note(nn[0] >= nn[1] ? "This monster never drops anything, coin included (" + (nn[2] === "keep guard" ? "keep guards do not drop loot" : "its script turns loot off") + ")."
@@ -123,7 +129,7 @@
         if (lines.length) dropBox.appendChild(h("div", {style: {display: "flex", flexDirection: "column", gap: "4px", marginBottom: "10px"}}, lines));
         if (!rows.length) { dropBox.appendChild(h("div.wg-empty", "This monster has no loot table: it drops no items" + (kd.coin ? ", only coin." : "."))); return; }
         var info = h("div.mu-help", {style: {marginBottom: "8px"}},
-          "Chance = one kill drops the item, as the server works it out" + (realm ? " for a " + WG.REALMS[realm] + " character" : "") + ". One kill gives at most " + plural(kd.dc, "random item", "random items") +
+          "Chance = one kill drops the item, as the server works it out" + (realm ? " for a " + WG.REALMS[realm] + " character" : "") + ". One kill gives at most " + plural(Math.max.apply(null, tables.map(function (table) { return table.loot.dc || 1; })), "random item", "random items") +
           (rows.some(function (r) { return r.flags & FL.always; }) ? " plus the fixed ones" : "") + ". Nothing drops when the monster is grey to anyone who hurt it. In a group the leader's realm decides realm-locked loot.");
         dropBox.appendChild(info);
         if (!realm && rows.some(function (r) { return r.byRealm; })) dropBox.appendChild(ui.note("Some items here drop only for one realm. Set your realm in the header to see your own chances.", "info"));
@@ -142,6 +148,7 @@
               render: function (r) { return r.chance > 0 && !(r.flags & FL.never) ? ui.num(Math.max(1, Math.round(1 / r.chance))) : ""; }},
             {key: "note", label: "Note", sort: false, render: function (r) {
               var out = [];
+              if (r.template) out.push("Spawn template " + r.template);
               if (r.n > 1) out.push(r.n + " pieces each time");
               if (r.flags & FL.always) out.push("Fixed drop, every kill");
               if (r.flags & FL.quest) out.push("Only while on the quest " + r.quests.join(" or "));

@@ -3751,20 +3751,20 @@ namespace DOL.AI.Brain
         public static bool IsBaseStatBuff(Spell spell) => spell?.SpellType is eSpellType.StrengthBuff or
             eSpellType.DexterityBuff or eSpellType.ConstitutionBuff or eSpellType.BaseArmorFactorBuff;
 
-        /// <summary>Pure rule: of two bot buffers knowing the same base buff, the Healer keeps it up, else the lower ObjectID.</summary>
+        /// <summary>Equal-rank bases go to the Bard or Healer before the groupmate with the lower ObjectID.</summary>
         public static bool LeavesBaseBuffToMate(bool selfHealer, int selfObjectId, bool mateHealer, int mateObjectId) =>
             selfHealer != mateHealer ? mateHealer : mateObjectId < selfObjectId;
 
         private Group _baseBuffShareGroup;
         private long _baseBuffShareKey;
         private long _nextBaseBuffShareCheck;
-        private Dictionary<int, GameBot> _baseBuffsLeftToMates;
+        private Dictionary<int, List<GameBot>> _baseBuffsLeftToMates;
 
         /// <summary>
         /// True 1.65: a Healer and a Shaman share the baseline Augmentation buffs, and both spent their concentration on
         /// them (two buffers each putting the same base buffs on half the group, neither left with concentration for its
         /// own buffs). A bot buffer leaves a base buff to a living groupmate bot that knows the same spell and keeps it
-        /// (the Healer first, else the lower ObjectID), as a song is left to a groupmate with a faster one
+        /// (the Bard or Healer first, else the lower ObjectID), as a song is left to a groupmate with a faster one
         /// (GroupmateHasStrongerSpeed). Worked out once per group change; checked at most once a second.
         /// </summary>
         private bool BaseBuffLeftToGroupmate(Spell spell)
@@ -3786,18 +3786,23 @@ namespace DOL.AI.Brain
                     _baseBuffsLeftToMates = BaseBuffsKeptByMates(members);
                 }
             }
-            return _baseBuffsLeftToMates.TryGetValue(spell.ID, out GameBot keeper) && keeper.IsAlive && keeper.Group == group &&
-                (!UsesVeteranBuffing || keeper.CanAffordConcentration(spell) && !keeper.InCombat &&
-                 Body.IsWithinRadius(keeper, Math.Max(350, spell.CalculateEffectiveRange(Body))));
+            return _baseBuffsLeftToMates.TryGetValue(spell.ID, out List<GameBot> keepers) &&
+                keepers.Any(keeper => keeper.IsAlive && keeper.Group == group &&
+                    (!(UsesVeteranBuffing || Body.Realm == eRealm.Hibernia) ||
+                     keeper.CanAffordConcentration(spell) && !keeper.InCombat &&
+                     Body.IsWithinRadius(keeper, Math.Max(350, spell.CalculateEffectiveRange(Body)))));
         }
 
-        private Dictionary<int, GameBot> BaseBuffsKeptByMates(List<GameLiving> members)
+        private static bool IsPreferredBaseBuffer(GameBot bot) =>
+            bot.CharacterClass?.ID is (int)eCharacterClass.Bard or (int)eCharacterClass.Healer;
+
+        private Dictionary<int, List<GameBot>> BaseBuffsKeptByMates(List<GameLiving> members)
         {
-            Dictionary<int, GameBot> left = new();
+            Dictionary<int, List<GameBot>> left = new();
             GameBot self = BotBody;
             if (self == null)
                 return left;
-            bool selfHealer = self.CharacterClass?.ID == (int)eCharacterClass.Healer;
+            bool selfPreferred = IsPreferredBaseBuffer(self);
             HashSet<int> mine = (self.MiscSpells ?? []).Concat(self.InstantMiscSpells ?? [])
                 .Where(spell => IsBaseStatBuff(spell) && spell.Level <= self.Level).Select(spell => spell.ID).ToHashSet();
             if (mine.Count == 0)
@@ -3806,12 +3811,17 @@ namespace DOL.AI.Brain
             {
                 if (member == self || member is not GameBot mate)
                     continue;
-                bool mateHealer = mate.CharacterClass?.ID == (int)eCharacterClass.Healer;
-                if (!LeavesBaseBuffToMate(selfHealer, self.ObjectID, mateHealer, mate.ObjectID))
+                if (!LeavesBaseBuffToMate(selfPreferred, self.ObjectID, IsPreferredBaseBuffer(mate), mate.ObjectID))
                     continue;
                 foreach (Spell spell in (mate.MiscSpells ?? []).Concat(mate.InstantMiscSpells ?? []))
-                    if (spell != null && spell.Level <= mate.Level && mine.Contains(spell.ID))
-                        left.TryAdd(spell.ID, mate);
+                {
+                    if (spell == null || spell.Level > mate.Level || !mine.Contains(spell.ID))
+                        continue;
+                    if (!left.TryGetValue(spell.ID, out List<GameBot> keepers))
+                        left[spell.ID] = keepers = new();
+                    if (!keepers.Contains(mate))
+                        keepers.Add(mate);
+                }
             }
             return left;
         }

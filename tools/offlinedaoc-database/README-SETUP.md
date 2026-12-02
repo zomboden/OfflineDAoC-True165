@@ -12,8 +12,8 @@ read-only (they refuse the Account and character tables) and write `data/`, `map
 In the OfflineDAoC-True165 repository the tool lives at `tools/offlinedaoc-database/` WITHOUT its built `data/`,
 `maps/` and `icons/` (they are made from the game files on your PC). Build them once, then open `index.html`.
 
-For a ready-to-run copy, unpack the [updated Offline Database](https://github.com/zomboden/OfflineDAoC-True165/releases/download/v1.0/OfflineDAoC-True165-1.1-preview-Offline-Database.zip)
-and open its `index.html`. It includes the corrected sizes for Hibernia's crafted tower shields.
+For a ready-to-run copy, unpack the [updated Offline Database](https://github.com/zomboden/OfflineDAoC-True165/releases/download/v1.1/OfflineDAoC-True165-1.2-preview-Offline-Database.zip)
+and open its `index.html`. It includes the restored Tepok's Mine loot, the documented drops added for 1.2, and the epic quest corrections.
 
 ## What you need
 - Python 3.10+ with Pillow and numpy (`pip install pillow numpy`).
