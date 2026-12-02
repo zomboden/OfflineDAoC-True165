@@ -32,6 +32,7 @@ public static class AutonomousBattlegroundWave
     public const long RallyWaitMilliseconds = 50_000;
     public const long RegroupMilliseconds = 35_000;
     private const long PartyRegroupMilliseconds = 45_000;
+    private const long InnerGateProgressGrace = 90_000;
 
     internal static bool CoordinatesGuardFight(ushort region) => region is 251 or 252;
 
@@ -58,6 +59,8 @@ public static class AutonomousBattlegroundWave
         public long NextPartyAttempt, NextRamPurchase, RamRunnerUntil;
         public long RamRunnerId;
         public int PartyAlive, PartyRallied;
+        public int BestInnerGateHealth = 100;
+        public long InnerGateProgressUntil, NextInnerGateSample;
         public long PartyRegroupUntil, NextMusterReport;
         public bool PartyRegroupUsed;
         public bool FormingParty;
@@ -127,8 +130,9 @@ public static class AutonomousBattlegroundWave
             RefreshAttendance(wave, bot.Realm, bracket, central, now);
             if (wave.Party != null)
             {
+                TrackThidrankiInnerGate(wave, bracket, central, bot.Realm, now);
                 if (wave.PartyAlive < WaveSpentNearKeep)
-                    EndWave(wave, bot.Realm, bracket, now, regroup: true);
+                    EndWave(wave, bot.Realm, bracket, now, regroup: true, reason: "party-depleted");
                 else if (wave.PartyRegroupUntil != 0)
                 {
                     if (!KeepRaidDoors.Sealed(central) || wave.PartyRallied >= WaveSpentNearKeep)
@@ -138,9 +142,10 @@ public static class AutonomousBattlegroundWave
                         Log.Info($"BG_PARTY_REGROUP_COMPLETE battleground={bracket.Name} realm={GlobalConstants.RealmToName(bot.Realm)} rallied={wave.PartyRallied}");
                     }
                     else if (now >= wave.PartyRegroupUntil)
-                        EndWave(wave, bot.Realm, bracket, now, regroup: true);
+                        EndWave(wave, bot.Realm, bracket, now, regroup: true, reason: "regroup-expired");
                 }
-                else if (now - wave.GoingSince >= WaveSpentCheckMilliseconds && wave.NearKeep < WaveSpentNearKeep)
+                else if (now - wave.GoingSince >= WaveSpentCheckMilliseconds && wave.NearKeep < WaveSpentNearKeep &&
+                         !HoldThidrankiGateProgress(bracket.RegionId, wave.PartyAlive, wave.NearKeep, now, wave.InnerGateProgressUntil))
                 {
                     if (CoordinatesGuardFight(bracket.RegionId) && !wave.PartyRegroupUsed &&
                         wave.Staging.HasValue && KeepRaidDoors.Sealed(central))
@@ -151,12 +156,12 @@ public static class AutonomousBattlegroundWave
                         Log.Info($"BG_PARTY_REGROUP battleground={bracket.Name} realm={GlobalConstants.RealmToName(bot.Realm)} alive={wave.PartyAlive} nearKeep={wave.NearKeep}");
                     }
                     else
-                        EndWave(wave, bot.Realm, bracket, now, regroup: true);
+                        EndWave(wave, bot.Realm, bracket, now, regroup: true, reason: "party-dispersed");
                 }
             }
             bool canAssault = wave.Party != null || !IsTooFew(wave.Total) || CanRegroup(wave.Total, now, wave.RegroupUntil);
             if (!canAssault)
-                ReportAbermenaiMuster(wave, bot.Realm, bracket, now);
+                ReportMuster(wave, bot.Realm, bracket, now);
             return canAssault;
         }
     }
@@ -187,13 +192,13 @@ public static class AutonomousBattlegroundWave
             }
             if (!wave.Staging.HasValue)
             {
-                ReportAbermenaiMuster(wave, bot.Realm, bracket, now);
+                ReportMuster(wave, bot.Realm, bracket, now);
                 return HoldWithoutStaging(bot, out staging, out progress);
             }
             staging = wave.Staging.Value;
             RefreshAttendance(wave, bot.Realm, bracket, central, now);
             bool classic = Classic165Mode.IsOn;
-            ReportAbermenaiMuster(wave, bot.Realm, bracket, now);
+            ReportMuster(wave, bot.Realm, bracket, now);
             if (classic && wave.PartyRegroupUntil > now)
             {
                 partyRegroup = IsCommitted(wave.Party, bot.Group);
@@ -231,9 +236,9 @@ public static class AutonomousBattlegroundWave
         }
     }
 
-    private static void ReportAbermenaiMuster(Wave wave, eRealm realm, BattlegroundBrackets.Bracket bracket, long now)
+    private static void ReportMuster(Wave wave, eRealm realm, BattlegroundBrackets.Bracket bracket, long now)
     {
-        if (bracket.RegionId != 253 || !Classic165Mode.IsOn || wave.Party != null || now < wave.NextMusterReport)
+        if (bracket.RegionId is not (252 or 253) || !Classic165Mode.IsOn || wave.Party != null || now < wave.NextMusterReport)
             return;
 
         wave.NextMusterReport = now + 60_000;
@@ -296,7 +301,8 @@ public static class AutonomousBattlegroundWave
                 return true;
             if (decision == RallyDecision.Regroup || now - wave.GoingSince >= 2 * RallyWaitMilliseconds)
             {
-                EndWave(wave, bot.Realm, bracket, now, regroup: true);
+                EndWave(wave, bot.Realm, bracket, now, regroup: true, reason:
+                    decision == RallyDecision.Regroup ? "rally-short" : "party-formation-expired");
                 return true;
             }
             wave.FormingParty = true;
@@ -324,6 +330,8 @@ public static class AutonomousBattlegroundWave
                     wave.Party = party;
                     committed = IsCommitted(party, bot.Group);
                     wave.PartyAlive = party.MemberCount;
+                    wave.BestInnerGateHealth = 100;
+                    wave.InnerGateProgressUntil = wave.NextInnerGateSample = 0;
                     wave.PartyRallied = 0;
                     wave.PartyRegroupUntil = 0;
                     wave.PartyRegroupUsed = false;
@@ -407,7 +415,31 @@ public static class AutonomousBattlegroundWave
         !bot.IsCrowdControlled && !bot.IsReturningAfterRelease && !bot.IsOnStableMasterRoute && bot.HealthPercent >= 60 &&
         (bot.Brain as DOL.AI.Brain.BotBrain)?.HasAggro != true;
 
-    private static void EndWave(Wave wave, eRealm realm, BattlegroundBrackets.Bracket bracket, long now, bool regroup)
+    public static bool HoldThidrankiGateProgress(ushort region, int alive, int nearby, long now, long until) =>
+        region == 252 && alive >= WaveSpentNearKeep && nearby >= 2 && now < until;
+
+    private static void TrackThidrankiInnerGate(Wave wave, BattlegroundBrackets.Bracket bracket, AbstractGameKeep keep,
+        eRealm realm, long now)
+    {
+        if (bracket.RegionId != 252 || wave.NearKeep < 2 || now < wave.NextInnerGateSample)
+            return;
+        wave.NextInnerGateSample = now + 5_000;
+        if (keep.Doors.Values.FirstOrDefault(door => door.DoorId == 252000301) is not { } outer ||
+            KeepRaidDoors.IsShutRaidGate(keep, outer) ||
+            keep.Doors.Values.FirstOrDefault(door => door.DoorId == 252000302) is not { } inner)
+            return;
+
+        int health = inner.HealthPercent;
+        if (health >= wave.BestInnerGateHealth)
+            return;
+        wave.BestInnerGateHealth = health;
+        wave.InnerGateProgressUntil = now + InnerGateProgressGrace;
+        Log.Info($"BG_INNER_GATE_PROGRESS battleground={bracket.Name} realm={GlobalConstants.RealmToName(realm)} " +
+                 $"door={inner.DoorId} hp={health} alive={wave.PartyAlive} nearKeep={wave.NearKeep}");
+    }
+
+    private static void EndWave(Wave wave, eRealm realm, BattlegroundBrackets.Bracket bracket, long now, bool regroup,
+        string reason = "party-dispersed")
     {
         wave.Going = false;
         wave.Party = null;
@@ -415,7 +447,8 @@ public static class AutonomousBattlegroundWave
         wave.RegroupUntil = regroup ? now + RegroupMilliseconds : 0;
         wave.GatherSince = now;
         Log.Info($"BG_WAVE_SPENT battleground={bracket.Name} realm={GlobalConstants.RealmToName(realm)} " +
-                 $"nearKeep={wave.NearKeep} inside={wave.Total} partyAlive={wave.PartyAlive}");
+                 $"nearKeep={wave.NearKeep} inside={wave.Total} partyAlive={wave.PartyAlive}" +
+                 (bracket.RegionId is 252 or 253 ? $" reason={reason} rallied={wave.PartyRallied}" : string.Empty));
     }
 
     /// <summary>On the realm's side of the keep: from the keep toward the realm's field arrival, on the navmesh.</summary>
@@ -426,8 +459,35 @@ public static class AutonomousBattlegroundWave
         GameKeepDoor outer = central.Doors.Values.Where(door => KeepRaidDoors.IsRaidGate(central, door))
             .OrderBy(KeepRaidDoors.Number).FirstOrDefault();
         Vector3? approach = outer == null ? null : KeepRaidDoors.StandOff(central, outer, 700);
-        return FindStagingPoint(PathfindingProvider.Instance, bot.CurrentRegion, bot.Realm,
+        var nav = PathfindingProvider.Instance;
+        if (Classic165Mode.IsOn && bracket.RegionId == 253 && outer != null &&
+            central.Doors.Values.FirstOrDefault(door => KeepRaidDoors.IsRaidGate(central, door) &&
+                KeepRaidDoors.Number(door) == 2) is { } inner)
+        {
+            Vector3? projected = FindAbermenaiGateApproach(nav, outer.CurrentZone,
+                new(outer.X, outer.Y, outer.Z), new(inner.X, inner.Y, inner.Z));
+            if (projected.HasValue)
+                approach = projected;
+        }
+
+        Vector3? staging = FindStagingPoint(nav, bot.CurrentRegion, bot.Realm,
             new(arrival.X, arrival.Y, arrival.Z), new(central.X, central.Y, central.Z), Classic165Mode.IsOn, approach);
+        if (Classic165Mode.IsOn && bracket.RegionId == 253)
+            Log.Info($"BG_MUSTER_ROUTE battleground={bracket.Name} realm={GlobalConstants.RealmToName(bot.Realm)} " +
+                     $"outer={outer?.DoorId} approach={approach} staging={staging?.ToString() ?? "unavailable"}");
+        return staging;
+    }
+
+    public static Vector3? FindAbermenaiGateApproach(IPathfindingMgr nav, Zone zone, Vector3 outer, Vector3 inner)
+    {
+        Vector3 outward = new(outer.X - inner.X, outer.Y - inner.Y, 0);
+        if (zone == null || nav is not { IsAvailable: true } || !nav.HasNavmesh(zone) || outward.LengthSquared() < 1)
+            return null;
+
+        Vector3 axis = Vector3.Normalize(outward);
+        // The outer gate's Z is on the raised threshold. Project the exterior approach onto the field.
+        Vector3? floor = nav.GetClosestPoint(zone, outer + axis * 700, 200, 200, 400, nav.BlockingDoorAvoidanceFilters);
+        return floor.HasValue && Vector3.Dot(floor.Value - outer, axis) > 0 ? floor : null;
     }
 
     public static Vector3? FindStagingPoint(IPathfindingMgr nav, Region region, eRealm realm,

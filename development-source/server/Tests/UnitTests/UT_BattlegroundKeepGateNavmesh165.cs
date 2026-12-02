@@ -176,11 +176,19 @@ public class UT_BattlegroundKeepGateNavmesh165
                         foreach (eRealm realm in new[] { eRealm.Albion, eRealm.Midgard, eRealm.Hibernia })
                         {
                             GameLocation arrival = BattlegroundBrackets.BotArrival(bracket, realm);
+                            Vector3? approach = regionId == 253
+                                ? AutonomousBattlegroundWave.FindAbermenaiGateApproach(nav, zone, po, pi)
+                                : start;
+                            if (!approach.HasValue)
+                            {
+                                failures.Add($"{name}: no walkable outer approach for the rally");
+                                continue;
+                            }
                             Vector3? muster = AutonomousBattlegroundWave.FindStagingPoint(nav, region, realm,
-                                new(arrival.X, arrival.Y, arrival.Z), keep.Point, classic: true, approach: start.Value);
+                                new(arrival.X, arrival.Y, arrival.Z), keep.Point, classic: true, approach: approach.Value);
                             if (!muster.HasValue || Vector2.Distance(new(muster.Value.X, muster.Value.Y),
                                     new(keep.Point.X, keep.Point.Y)) < 3_000 ||
-                                Walk(muster.Value, start.Value) != PathfindingStatus.PathFound)
+                                Walk(muster.Value, approach.Value) != PathfindingStatus.PathFound)
                                 failures.Add($"{name}: {realm} has no usable exterior muster");
                             else
                                 TestContext.WriteLine($"BG MUSTER {name} {realm}: {muster.Value}");
@@ -221,7 +229,16 @@ public class UT_BattlegroundKeepGateNavmesh165
                                 !AutonomousZoneItinerary.HasCompleteCorridor(routes, zone, position, fallback))
                                 failures.Add($"{name}: no validated alternate approach after a failure at {position}");
                             else
+                            {
                                 TestContext.WriteLine($"THIDRANKI INNER RETRY {position} -> {fallback}");
+                                var secondRetry = AutonomousWorldBotController.FindThidrankiGateStep(routes, zone, position,
+                                    po, pi, approach, reach, failedPoints: [approach, fallback]);
+                                if (secondRetry is not { } next ||
+                                    Vector3.DistanceSquared(next, approach) <= 24 * 24 ||
+                                    Vector3.DistanceSquared(next, fallback) <= 24 * 24 ||
+                                    !AutonomousZoneItinerary.HasCompleteCorridor(routes, zone, position, next))
+                                    failures.Add($"{name}: no third reachable approach after two failed orders from {position}");
+                            }
                         }
                     }
                     Set(outer, eDoorState.Open); Set(inner, eDoorState.Open);

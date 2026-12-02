@@ -34,7 +34,8 @@ namespace DOL.GS
         private long _nextBattlegroundRegroupRouteCheck, _nextThidrankiGateRouteCheck;
         private bool _battlegroundRegroupRouteAvailable;
         private Vector3? _thidrankiInnerApproach;
-        private bool _thidrankiRetryNormalApproach;
+        private List<Vector3> _thidrankiFailedGatePoints;
+        private long _thidrankiFailedGateUntil;
         private GameKeepGuard _battlegroundAssistGuard;
         private int _battlegroundAssistDoor;
         private long _battlegroundAssistUntil;
@@ -560,6 +561,8 @@ namespace DOL.GS
             AbstractGameKeep central, GameKeepDoor gate, bool classic)
         {
             Vector3 approach = KeepRaidDoors.StandOff(central, gate);
+            string step = "closed-gate";
+            bool precise = false;
             if (classic)
             {
                 if (_battlegroundApproachDoor != gate.DoorId)
@@ -577,24 +580,43 @@ namespace DOL.GS
                 }
                 approach = _battlegroundDoorApproach;
                 if (gate.DoorId == 252000302)
-                    approach = ThidrankiInnerGateStep(bot, central, gate, approach);
+                {
+                    Vector3? innerStep = ThidrankiInnerGateStep(bot, central, gate, approach, out precise);
+                    if (!innerStep.HasValue)
+                    {
+                        HoldBattlegroundPosition(bot);
+                        if (central.Guards.Values.FirstOrDefault(guard => guard is GuardLord && guard.IsAlive) is { } waitingLord)
+                            TraceStorm(this, bot, central, waitingLord, gate, "inner-gate-no-route");
+                        SetBattlegroundStatus(bot, bracket, "Finding a route through the outer gate", central.Name);
+                        return true;
+                    }
+                    approach = innerStep.Value;
+                    if (precise)
+                        step = _thidrankiFailedGatePoints is { Count: > 0 } ? "inner-gate-retry" : "inner-gate";
+                }
             }
 
-            if (!IssuePath(bot, approach, retargetWhileMoving: true))
+            if (!IssuePath(bot, approach, preciseArrival: precise, retargetWhileMoving: true))
+            {
+                if (precise && central.Guards.Values.FirstOrDefault(guard => guard is GuardLord && guard.IsAlive) is { } blockedLord)
+                    TraceStorm(this, bot, central, blockedLord, gate, "inner-gate-order-rejected");
                 return false;
+            }
             if (central.Guards.Values.FirstOrDefault(guard => guard is GuardLord && guard.IsAlive) is { } lord)
-                TraceStorm(this, bot, central, lord, gate, "closed-gate");
+                TraceStorm(this, bot, central, lord, gate, step);
             SetBattlegroundStatus(bot, bracket, "Marching on the keep gate", central.Name, gate.Name);
             return true;
         }
 
-        private Vector3 ThidrankiInnerGateStep(GameBot bot, AbstractGameKeep keep, GameKeepDoor gate, Vector3 approach)
+        private Vector3? ThidrankiInnerGateStep(GameBot bot, AbstractGameKeep keep, GameKeepDoor gate,
+            Vector3 approach, out bool precise)
         {
             GameKeepDoor outer = keep.Doors.Values.FirstOrDefault(door => door.DoorId == 252000301);
-            if (outer == null || outer.IsAlive && outer.State == eDoorState.Closed || !bot.IsWithinRadius(outer, 2_000))
+            precise = outer != null && !KeepRaidDoors.IsShutRaidGate(keep, outer) && bot.IsWithinRadius(outer, 2_000);
+            if (!precise)
             {
                 _thidrankiInnerApproach = null;
-                _thidrankiRetryNormalApproach = false;
+                _thidrankiFailedGatePoints?.Clear();
                 _nextThidrankiGateRouteCheck = 0;
                 return approach;
             }
@@ -604,35 +626,40 @@ namespace DOL.GS
             int reach = BattlegroundDoorMeleeReach(gate);
             long now = GameLoop.GameLoopTime;
             bool reachedIntermediate = _thidrankiInnerApproach is { } step &&
-                Vector3.DistanceSquared(step, inner) > reach * reach && IsRouteDestinationReached(here, step);
-            bool failedNormalApproach = !_thidrankiRetryNormalApproach &&
-                bot.movementComponent?.LastPathfindingStatus == PathfindingStatus.NoPathFound &&
-                _issuedRouteDestination is { } ordered && Vector3.DistanceSquared(ordered, approach) <= 24 * 24;
-            if (now >= _nextThidrankiGateRouteCheck || reachedIntermediate || failedNormalApproach)
+                Vector3.DistanceSquared(step, inner) > reach * reach && IsRouteDestinationReached(here, step, preciseArrival: true);
+            bool failed = _thidrankiInnerApproach is { } ordered &&
+                bot.movementComponent?.HasAutonomousPathFailureNear(ordered, 24) == true;
+            if (now >= _thidrankiFailedGateUntil)
+                _thidrankiFailedGatePoints?.Clear();
+            if (failed)
             {
-                _thidrankiRetryNormalApproach |= failedNormalApproach;
+                _thidrankiFailedGatePoints ??= new List<Vector3>(5);
+                if (_thidrankiFailedGatePoints.Count == 0)
+                    _thidrankiFailedGateUntil = now + 12_000;
+                if (_thidrankiFailedGatePoints.Count < 5)
+                    _thidrankiFailedGatePoints.Add(_thidrankiInnerApproach.Value);
+                bot.TryConsumeAutonomousPathFailure(out _, out _);
+                // Verified alternatives may be closer than the generic route retarget threshold.
+                ResetRouteOrderState();
+                bot.ForcePathReplot();
+            }
+            if (now >= _nextThidrankiGateRouteCheck || reachedIntermediate || failed)
+            {
                 _nextThidrankiGateRouteCheck = now + 6_000 + bot.ObjectID % 500;
                 var nav = PathfindingProvider.Instance;
                 _thidrankiInnerApproach = bot.CurrentZone != null && nav is { IsAvailable: true } && nav.HasNavmesh(bot.CurrentZone)
                     ? FindThidrankiGateStep(AutonomousKeepApproachNavigation.ForRealm(nav, bot.CurrentRegion, bot.Realm),
-                        bot.CurrentZone, here, new(outer.X, outer.Y, outer.Z), inner, approach, reach, _thidrankiRetryNormalApproach)
+                        bot.CurrentZone, here, new(outer.X, outer.Y, outer.Z), inner, approach, reach,
+                        failedPoints: _thidrankiFailedGatePoints)
                     : null;
-                if (failedNormalApproach && _thidrankiInnerApproach is { } alternate &&
-                    Vector3.DistanceSquared(alternate, approach) > 24 * 24)
-                {
-                    // A nearby alternate may fit under the mover's ordinary retarget threshold.
-                    // Discard only the failed order before issuing the verified replacement.
-                    bot.TryConsumeAutonomousPathFailure(out _, out _);
-                    ResetRouteOrderState();
-                    bot.ForcePathReplot();
-                }
             }
 
-            return _thidrankiInnerApproach ?? approach;
+            return _thidrankiInnerApproach;
         }
 
         public static Vector3? FindThidrankiGateStep(IPathfindingMgr nav, Zone zone,
-            Vector3 here, Vector3 outer, Vector3 inner, Vector3 approach, int meleeReach, bool retryNormalApproach = false)
+            Vector3 here, Vector3 outer, Vector3 inner, Vector3 approach, int meleeReach, bool retryNormalApproach = false,
+            IReadOnlyList<Vector3> failedPoints = null)
         {
             Vector3 heading = new(outer.X - inner.X, outer.Y - inner.Y, 0);
             if (heading.LengthSquared() < 1)
@@ -642,8 +669,8 @@ namespace DOL.GS
             Vector3? passage = Vector3.Dot(here - outer, axis) > 100
                 ? nav.GetClosestPoint(zone, outer + axis * 128, 24, 24, 64, nav.BlockingDoorAvoidanceFilters)
                 : null;
-            bool canUsePassage = passage.HasValue && !IsRouteDestinationReached(here, passage.Value) &&
-                Connects(here, passage.Value);
+            bool canUsePassage = passage.HasValue && !WasFailed(passage.Value) &&
+                !IsRouteDestinationReached(here, passage.Value, preciseArrival: true) && Connects(here, passage.Value);
             Vector3? waypoint = null;
 
             // Keep the established approach first until the moving bot reports a failure on it.
@@ -653,12 +680,14 @@ namespace DOL.GS
                 approach,
                 inner + axis * 180 + across * 44,
                 inner + axis * 180 - across * 44,
+                outer - axis * 54,
             };
             for (int attempt = 0; attempt < candidates.Length; attempt++)
             {
                 Vector3 candidate = candidates[(attempt + (retryNormalApproach ? 1 : 0)) % candidates.Length];
                 if (nav.GetClosestPoint(zone, candidate, 24, 24, 64, nav.BlockingDoorAvoidanceFilters) is not { } floor ||
-                    Vector3.Dot(floor - inner, axis) <= 0 || Vector3.DistanceSquared(floor, inner) > meleeReach * meleeReach)
+                    Vector3.Dot(floor - inner, axis) <= 0 || Vector3.DistanceSquared(floor, inner) > meleeReach * meleeReach ||
+                    WasFailed(floor))
                     continue;
                 if (Connects(here, floor))
                     return floor;
@@ -668,6 +697,16 @@ namespace DOL.GS
             }
 
             return waypoint;
+
+            bool WasFailed(Vector3 point)
+            {
+                if (failedPoints == null)
+                    return false;
+                for (int i = 0; i < failedPoints.Count; i++)
+                    if (Vector3.DistanceSquared(failedPoints[i], point) <= 24 * 24)
+                        return true;
+                return false;
+            }
 
             bool Connects(Vector3 from, Vector3 to)
             {

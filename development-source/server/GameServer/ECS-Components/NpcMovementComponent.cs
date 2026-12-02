@@ -303,6 +303,10 @@ namespace DOL.GS
         /// <summary>The pathfinder's last result (diagnostics).</summary>
         public PathfindingStatus LastPathfindingStatus => _pathfinder.PathfindingStatus;
 
+        internal bool HasAutonomousPathFailureNear(Vector3 destination, float tolerance) =>
+            _autonomousPathFailurePending &&
+            Vector3.DistanceSquared(_autonomousPathFailureDestination, destination) <= tolerance * tolerance;
+
         public bool TryConsumeAutonomousPathFailure(out PathfindingStatus status, out Vector3 destination)
         {
             status = _autonomousPathFailureStatus;

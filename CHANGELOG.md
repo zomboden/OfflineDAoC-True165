@@ -4,6 +4,10 @@ The newest version is first.
 
 ## 1.2 (coming next)
 
+- Abermenai assault parties rally using a walkable approach to the outer gate.
+- Thidranki assault parties try other verified routes to the inner gate after a failed approach and keep pressing briefly while that gate takes damage.
+- Battleground logs identify Abermenai's rally route, Thidranki's inner-gate progress, and why assaults end in either bracket.
+
 - Melee weapon tooltips and right-click details identify main-hand, either-hand, and two-handed weapons beside the weapon type.
 
 - Added 156 period-backed drops across 49 ordinary, named, and scripted monsters. Existing item stats and vendor values carry over. 11 rates are estimates where period sources name the item but give no rate.

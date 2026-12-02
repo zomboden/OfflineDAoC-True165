@@ -24,6 +24,19 @@ namespace DOL.GS.Tests
             Assert.That(AutonomousBattlegroundWave.AllowsAssault(inside, launched, nearKeep, elapsed), Is.EqualTo(allowed));
         }
 
+        [TestCase(252, 4, 2, 89_999, true)]
+        [TestCase(252, 4, 2, 90_000, false)]
+        [TestCase(252, 3, 2, 20_000, false)]
+        [TestCase(252, 6, 1, 20_000, false)]
+        [TestCase(251, 6, 3, 20_000, false)]
+        [TestCase(253, 6, 3, 20_000, false)]
+        public void OnlyThidrankiKeepsAPartyAtARecentlyDamagedInnerGate(
+            int region, int alive, int nearby, long now, bool expected)
+        {
+            Assert.That(AutonomousBattlegroundWave.HoldThidrankiGateProgress((ushort)region, alive, nearby, now, 90_000),
+                Is.EqualTo(expected));
+        }
+
         [TestCase(3, true, 0, AutonomousBattlegroundWave.RallyDecision.Hold)]
         [TestCase(6, true, 10_000, AutonomousBattlegroundWave.RallyDecision.Push)]
         [TestCase(8, false, 49_999, AutonomousBattlegroundWave.RallyDecision.Hold)]
