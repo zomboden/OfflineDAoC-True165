@@ -2,7 +2,7 @@
 
 The newest version is first.
 
-## 1.2 (coming next)
+## 1.2
 
 - The mini-group stance toggle has larger, bolder text centered above the party health bars.
 
