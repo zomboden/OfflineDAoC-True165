@@ -4,6 +4,9 @@ The newest version is first.
 
 ## 1.2 (coming next)
 
+- Corrected six Tuscaran Glacier armor appearances using the 1.64 class models. Brittle Bone Gloves now require Bonedancer, matching the period item record.
+- Restored seven missing Glacier armor pieces to documented sources, including Ice-Shadow Boots on Council Hord. Content checks also cover Runed Tuscarian Pants on Suttung and the three vest drops on Fornfrusenen Shard.
+
 - Theurgist companions maintain travel speed on the move, buff melee allies with haste and damage add, and keep pulsing bladeturn up when the group needs it and power allows.
 - Theurgist elementals obey companion attack and power-saving settings.
 - Spellcrafting identifies Albion's Air focus gems as Wind Magic Focus.

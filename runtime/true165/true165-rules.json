@@ -52832,6 +52832,30 @@
   {
    "sql": "UPDATE Spell SET Duration = 120 WHERE Type = 'EnduranceRegenBuff' AND SpellID IN (8079,8080,31027,31030,92192,92193,92194,92195) AND Duration <> 120",
    "reason": "Issue 29: Restore two-minute Invigoration potions. Mythic 1.85 notes document the later increase from two minutes to five."
+  },
+  {
+   "sql": "UPDATE ItemTemplate SET Model=761 WHERE Id_nb='2_Ice_Shadow_Jerkin' AND Model=260 AND Item_Type=25 AND AllowedClasses='23'",
+   "reason": "Tuscaran Glacier class armor: Shadowblade epic vest in the 1.64 client"
+  },
+  {
+   "sql": "UPDATE ItemTemplate SET Model=764 WHERE Id_nb='2_Ice_Shadow_Gloves' AND Model=263 AND Item_Type=22 AND AllowedClasses='23'",
+   "reason": "Tuscaran Glacier class armor: Shadowblade epic gloves in the 1.64 client"
+  },
+  {
+   "sql": "UPDATE ItemTemplate SET Model=765 WHERE Id_nb='2_Ice_Shadow_Boots' AND Model=264 AND Item_Type=23 AND AllowedClasses='23'",
+   "reason": "Tuscaran Glacier class armor: Shadowblade epic boots in the 1.64 client"
+  },
+  {
+   "sql": "UPDATE ItemTemplate SET Model=773 WHERE Id_nb='2_Tuscarian_Discordant_Sleeves' AND Model=257 AND Item_Type=28 AND AllowedClasses='24'",
+   "reason": "Tuscaran Glacier class armor: Skald epic arms in the 1.64 client"
+  },
+  {
+   "sql": "UPDATE ItemTemplate SET Model=775 WHERE Id_nb='2_tuscarian_discordant_boots' AND Model=259 AND Item_Type=23 AND AllowedClasses='24'",
+   "reason": "Tuscaran Glacier class armor: Skald epic boots in the 1.64 client"
+  },
+  {
+   "sql": "UPDATE ItemTemplate SET Model=1191, AllowedClasses='30' WHERE Id_nb='Brittle_bone_gloves' AND Model=248 AND Item_Type=22 AND AllowedClasses IN ('0','30')",
+   "reason": "Tuscaran Glacier class armor: Bonedancer epic gloves in the 1.64 client; class from period Allakhazam item 6875"
   }
  ]
 }

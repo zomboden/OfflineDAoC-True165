@@ -27,6 +27,14 @@ REQUIRED_LOOT = {
     },
     "overseer tepok": {"Robe_of_the_Overseer"},
 }
+GLACIER_MODELS = {
+    "2_Ice_Shadow_Jerkin": (761, "23"),
+    "2_Ice_Shadow_Gloves": (764, "23"),
+    "2_Ice_Shadow_Boots": (765, "23"),
+    "2_Tuscarian_Discordant_Sleeves": (773, "24"),
+    "2_tuscarian_discordant_boots": (775, "24"),
+    "Brittle_bone_gloves": (1191, "30"),
+}
 ACADEMY_QUESTS = (20416, 20417, 20418)
 OLD_EPIC_CAPS = {
     20228: 14, 20229: 14, 20230: 14, 20231: 14,
@@ -79,6 +87,15 @@ def check_applied_loot(connection):
         raise ValueError("Missing loot after refresh:\n" + "\n".join(f"{name}: {item}" for name, item in missing))
 
 
+def check_glacier_armor(connection):
+    for item, expected in GLACIER_MODELS.items():
+        actual = connection.execute(
+            "SELECT Model, AllowedClasses FROM ItemTemplate WHERE Id_nb=?", (item,)
+        ).fetchone()
+        if actual != expected:
+            raise ValueError(f"{item}: expected Glacier armor model and class {expected}, got {actual}")
+
+
 def check_devwy():
     quest_file = ROOT / "runtime" / "server" / "classic-quests.json"
     quest = json.loads(quest_file.read_bytes())["Quests"]["20694"]
@@ -111,8 +128,10 @@ def check_clean_world(rules):
                 )
             for rule in rules["updates"]:
                 sql = rule["sql"]
-                if re.match(r"\s*UPDATE\s+DataQuest\b", sql, re.IGNORECASE):
+                if (re.match(r"\s*UPDATE\s+DataQuest\b", sql, re.IGNORECASE)
+                        or rule["reason"].startswith("Tuscaran Glacier class armor:")):
                     connection.execute(sql)
+            check_glacier_armor(connection)
             for quest_id in ACADEMY_QUESTS:
                 row = connection.execute("SELECT TargetName FROM DataQuest WHERE ID=?", (quest_id,)).fetchone()
                 if row is None or row[0].split("|")[4:5] != ["Master Ferowl;1"]:
@@ -130,7 +149,7 @@ def main():
     check_clean_world(load_mirrored("true165-rules.json"))
     check_devwy()
     count = sum(map(len, required_loot().values()))
-    print(f"Verified {count} protected loot pairs, Devwy's quest, the Academy handoff and epic quest caps.")
+    print(f"Verified {count} protected loot pairs, Devwy's quest, the Academy handoff, epic quest caps and Glacier armor.")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 {
- "source": "True 1.65 drops pass 2 (2026-10-31): Uthgard measured drops (realm-matched) + period Allakhazam Known Loot and item pages; estimates marked in fix/drops/REPORT.md + coin-only sweep (period comments/variants, 2026-10-31) + Uthgard-built items for coin-only monsters + period kill-task items restored to the monsters that dropped them (owner 2026-11-01; killtask_drops_restored.json) + Prima Atlas loot (2026-11-02) + Prima batch 2026-11-07 (Atlas drops of the new monsters and of the Atlas items built)",
+ "source": "True 1.65 drops pass 2 (2026-10-31): Uthgard measured drops (realm-matched) + period Allakhazam Known Loot and item pages; estimates marked in fix/drops/REPORT.md + coin-only sweep (period comments/variants, 2026-10-31) + Uthgard-built items for coin-only monsters + period kill-task items restored to the monsters that dropped them (owner 2026-11-01; killtask_drops_restored.json) + Prima Atlas loot (2026-11-02) + Prima batch 2026-11-07 (Atlas drops of the new monsters and of the Atlas items built) + Tuscaran Glacier class armor (issue #28)",
  "min_kills": 20,
  "monsters": {
   "916687198": {
@@ -11676,6 +11676,10 @@
     [
      "Volatile_Mending_Tincture2",
      20
+    ],
+    [
+     "2_Ice_Shadow_Boots",
+     99
     ]
    ]
   },
@@ -11693,6 +11697,10 @@
     [
      "Nokkvis_Vile_Slayer",
      3
+    ],
+    [
+     "Wintery Seeker's Gloves",
+     99
     ]
    ]
   },
@@ -19264,6 +19272,10 @@
     [
      "Guthlac_Great_Shield",
      3
+    ],
+    [
+     "Tuscarian Discordant Gloves",
+     99
     ]
    ]
   },
@@ -33064,6 +33076,10 @@
     [
      "Kvasirs_Sword_of_Blight",
      3
+    ],
+    [
+     "Tuscarian Bloodforged Sleeves",
+     99
     ]
    ]
   },
@@ -33090,6 +33106,10 @@
     [
      "Steinvors_Sturdy_Axe",
      3
+    ],
+    [
+     "2_Foe_Hammers_Leggings",
+     99
     ]
    ]
   },
@@ -79151,6 +79171,33 @@
     [
      "Fomorian_Hormone_Gland",
      6
+    ]
+   ]
+  },
+  "Elder Council Birghir": {
+   "drop_count": 2,
+   "items": [
+    [
+     "Brittlebone Crown",
+     99
+    ]
+   ]
+  },
+  "Fornfrusenen": {
+   "drop_count": 2,
+   "items": [
+    [
+     "Brittlebone Pants",
+     99
+    ]
+   ]
+  },
+  "Elder Icelord Suttung": {
+   "drop_count": 2,
+   "items": [
+    [
+     "Runed_Tuscarian_Pants",
+     99
     ]
    ]
   }
