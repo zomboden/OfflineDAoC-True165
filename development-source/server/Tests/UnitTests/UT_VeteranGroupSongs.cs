@@ -12,7 +12,7 @@ namespace DOL.UnitTests
     public class UT_VeteranGroupSongs
     {
         private static readonly HashSet<eSpellType> MinstrelSongs =
-            [eSpellType.EnduranceRegenBuff, eSpellType.PowerRegenBuff, eSpellType.HealthRegenBuff, eSpellType.SpeedEnhancement];
+            [eSpellType.AblativeArmor, eSpellType.PowerRegenBuff, eSpellType.HealthRegenBuff, eSpellType.SpeedEnhancement];
         private static readonly HashSet<eSpellType> SkaldSongs =
             [eSpellType.DamageAdd, eSpellType.SpeedEnhancement, eSpellType.HealthRegenBuff];
 
@@ -22,7 +22,9 @@ namespace DOL.UnitTests
             Assert.That(BotSongTwistPolicy.DefaultFightSong(eCharacterClass.Minstrel, MinstrelSongs, true, false, false),
                 Is.EqualTo(eSpellType.PowerRegenBuff));
             Assert.That(BotSongTwistPolicy.DefaultFightSong(eCharacterClass.Minstrel, MinstrelSongs, false, false, false),
-                Is.EqualTo(eSpellType.EnduranceRegenBuff), "a melee group keeps the endurance song");
+                Is.EqualTo(eSpellType.AblativeArmor), "a Minstrel has no endurance song");
+            Assert.That(BotSongTwistPolicy.DefaultFightSong(eCharacterClass.Minstrel, MinstrelSongs, true, false, false, preferMelee: true),
+                Is.EqualTo(eSpellType.AblativeArmor), "explicit melee can maintain the instrument-free song");
         });
 
         [Test]

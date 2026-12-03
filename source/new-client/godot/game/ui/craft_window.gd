@@ -1037,7 +1037,10 @@ func _open_keep() -> void:
 static func recipe_display_name(recipe: Dictionary) -> String:
 	var text := String(recipe.get("name", ""))
 	if recipe.has("bonus_name"):
-		text += " — %d %s" % [int(recipe.get("bonus_value", 0)), String(recipe.bonus_name)]
+		var bonus_label := String(recipe.bonus_name)
+		if bonus_label == "Air Focus":
+			bonus_label = "Wind Magic Focus (Air)"
+		text += " — %d %s" % [int(recipe.get("bonus_value", 0)), bonus_label]
 	return text
 
 

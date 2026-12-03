@@ -257,6 +257,8 @@ static func skill_of(id: int) -> int:
 
 ## A bonus type's readable name (eProperty: the item delve's table content/items/bonus_names.json) and its unit.
 static func bonus_name(t: int) -> String:
+	if t == 125: # Focus_Air is the focus property for the Wind Magic specialization.
+		return "Wind Magic Focus (Air)"
 	var nm = ItemDb._names("bonus").get(str(t), null)
 	return String(nm[0]) if nm is Array and not nm.is_empty() else "Bonus %d" % t
 

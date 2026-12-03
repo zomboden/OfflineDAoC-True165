@@ -78,6 +78,9 @@ namespace DOL.GS.Tests
         public void ConcentrationHasteIsMaintainedInTrue165() => Assert.Multiple(() =>
         {
             Spell purity = new(new DbSpell { Type = "CombatSpeedBuff", Target = "Realm", Duration = 0, Concentration = 11, Value = 15 }, 30);
+            Spell bolstering = new(new DbSpell { Type = "CombatSpeedBuff", Target = "Realm", Duration = 1200, Value = 15 }, 30);
+            Assert.That(BotBrain.IsMaintainableClassBuff(bolstering, true), Is.True);
+            Assert.That(BotBrain.IsMaintainableClassBuff(bolstering, false), Is.False);
             Spell celerity = new(new DbSpell { Type = "CombatSpeedBuff", Target = "Group", Duration = 20, Value = 24 }, 18);
             Assert.That(BotBrain.IsMaintainableClassBuff(purity, true), Is.True);
             Assert.That(BotBrain.IsMaintainableClassBuff(celerity, true), Is.False, "Celerity is cast in the fight");

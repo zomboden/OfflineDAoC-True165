@@ -9,6 +9,9 @@ namespace DOL.GS
     /// </summary>
     public static class CompanionSpellOptions165
     {
+        public static bool IsAttackDamage(Spell spell) =>
+            spell?.SpellType == eSpellType.SummonTheurgistPet || BotCasterPriority.IsDamage(spell);
+
         /// <summary>Role choice 3 (Shaman, Cleric, Druid, Healer, Friar): melee, heal, buff, crowd control - no attack spells.</summary>
         public const int RoleMeleeHeal = 3;
 
@@ -65,7 +68,7 @@ namespace DOL.GS
 
         /// <summary>Pure: while Strict saves power every damage spell waits - point blank and area damage too. Crowd
         /// control, debuffs, buffs and the pet focus shield are no damage spells.</summary>
-        public static bool StrictBlocks(Spell spell, bool strictSaving) => strictSaving && BotCasterPriority.IsDamage(spell);
+        public static bool StrictBlocks(Spell spell, bool strictSaving) => strictSaving && IsAttackDamage(spell);
 
         /// <summary>An area damage spell: point blank, targeted area or cone.</summary>
         public static bool IsAreaSpell(Spell spell) => spell != null && (spell.Radius > 0 || spell.Target == eSpellTarget.CONE);
@@ -76,8 +79,8 @@ namespace DOL.GS
         /// </summary>
         public static bool AttackChoiceBlocks(int attackChoice, Spell spell) => spell != null && attackChoice switch
         {
-            AttackAreaOnly => BotCasterPriority.IsDamage(spell) && !IsAreaSpell(spell),
-            AttackNone => BotCasterPriority.IsDamage(spell) || BotCasterPriority.IsDebuff(spell),
+            AttackAreaOnly => IsAttackDamage(spell) && !IsAreaSpell(spell),
+            AttackNone => IsAttackDamage(spell) || BotCasterPriority.IsDebuff(spell),
             _ => false,
         };
     }

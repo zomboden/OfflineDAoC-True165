@@ -22,7 +22,7 @@ public class UT_BotPotions165
     [Test]
     public void TheSpellTypeEnumMapsLikeItsName() => Assert.Multiple(() =>
     {
-        foreach (eSpellType type in new[] { eSpellType.Heal, eSpellType.PowerHeal, eSpellType.EnduranceHeal, eSpellType.HealthRegenBuff })
+        foreach (eSpellType type in new[] { eSpellType.Heal, eSpellType.PowerHeal, eSpellType.EnduranceHeal, eSpellType.EnduranceRegenBuff, eSpellType.HealthRegenBuff })
             Assert.That(BotPotions165.KindOf(type), Is.EqualTo(BotPotions165.KindOf(type.ToString())), type.ToString());
     });
 
@@ -34,6 +34,13 @@ public class UT_BotPotions165
         Assert.That(BotPotions165.KindOf("EnduranceHeal"), Is.EqualTo(BotPotions165.Kind.Endurance));
         Assert.That(BotPotions165.KindOf("HealthRegenBuff"), Is.EqualTo(BotPotions165.Kind.None));
     }
+
+    [TestCase(true, true, 20, true)]
+    [TestCase(true, true, 21, false)]
+    [TestCase(true, false, 10, false)]
+    [TestCase(false, true, 20, true)]
+    public void MeleeCompanionsWithManaCanUseEnduranceDrinks(bool usesPower, bool weaponUser, int endurance, bool expected) =>
+        Assert.That(BotPotions165.WantsCompanionEndurance(usesPower, weaponUser, endurance), Is.EqualTo(expected));
 
     [Test]
     public void APotionIsABackpackMagicalItemWithASpellAndCharges()

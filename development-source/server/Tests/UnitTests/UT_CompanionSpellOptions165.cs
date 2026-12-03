@@ -94,6 +94,23 @@ namespace DOL.UnitTests
         });
 
         [Test]
+        public void EnemyElementalsObeyDamageOptionsWithoutBlockingPermanentPets()
+        {
+            Spell elemental = Make("SummonTheurgistPet", -88);
+            Spell permanentPet = Make("SummonUnderhill", -88, target: "Self");
+            Assert.Multiple(() =>
+            {
+                Assert.That(AttackChoiceBlocks(0, elemental), Is.False);
+                Assert.That(AttackChoiceBlocks(AttackNone, elemental), Is.True);
+                Assert.That(AttackChoiceBlocks(AttackAreaOnly, elemental), Is.True);
+                Assert.That(StrictBlocks(elemental, true), Is.True);
+                Assert.That(StrictBlocks(elemental, false), Is.False);
+                Assert.That(AttackChoiceBlocks(AttackNone, permanentPet), Is.False);
+                Assert.That(StrictBlocks(permanentPet, true), Is.False);
+            });
+        }
+
+        [Test]
         public void StrictSavesPowerWhoeverHoldsTheMonsterAndStopsAreaDamage() => Assert.Multiple(() =>
         {
             // Automatic needs a tank holding the monster; Strict does not

@@ -14,24 +14,27 @@ namespace DOL.AI.Brain
         private long _nextSpellOptionReport;
 
         /// <summary>True when the player's AI Options rule this spell out for this companion now.</summary>
-        private bool SpellOptionBlocks(Spell spell)
+        internal bool SpellOptionBlocks(Spell spell, GameObject targetOverride = null)
         {
             GameBot bot = BotBody;
             if (spell == null || bot?.CharacterClass == null || HiredCompanions165.HiredRecord(bot) == null)
                 return false;
+            GameObject target = targetOverride ?? Body.TargetObject;
             string reason = null;
             if (CompanionSpellOptions165.MeleeHealRole(bot) && CompanionSpellOptions165.MeleeHealBlocks(spell))
                 reason = "melee-heal";
             else if (CompanionOptions165.Choice(bot, "attackspells") is int attack and > 0 &&
                      CompanionSpellOptions165.AttackChoiceBlocks(attack, spell))
                 reason = attack == CompanionSpellOptions165.AttackNone ? "attack-none" : "attack-area-only";
-            else if (Body.TargetObject is GameKeepDoor && BotCasterPriority.IsDamage(spell) && SavePowerForGroup())
+            else if (target is GameKeepDoor && CompanionSpellOptions165.IsAttackDamage(spell) && SavePowerForGroup(target))
                 reason = "savepower-keep-door";
-            else if (BotCasterPriority.IsDamage(spell) &&
+            else if (CompanionSpellOptions165.IsAttackDamage(spell) &&
                      (CompanionOptions165.Choice(bot, "savepower") is CompanionSpellOptions165.SavePowerStrict or
                          CompanionSpellOptions165.SavePowerNoFinish) &&
-                     CompanionSpellOptions165.StrictBlocks(spell, SavePowerForGroup()))
+                     CompanionSpellOptions165.StrictBlocks(spell, SavePowerForGroup(target)))
                 reason = "savepower-strict";
+            else if (spell.SpellType == eSpellType.SummonTheurgistPet && SavePowerForGroup(target))
+                reason = "savepower-elemental";
             if (reason == null)
                 return false;
             long now = GameLoop.GameLoopTime;

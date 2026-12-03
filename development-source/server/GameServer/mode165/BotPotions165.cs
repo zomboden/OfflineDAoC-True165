@@ -37,7 +37,7 @@ namespace DOL.GS
         public const int RichReserveMultiple = 5;
         public const int VeryRichReserveMultiple = 20;
 
-        public enum Kind { None, Heal, Power, Endurance }
+        public enum Kind { None, Heal, Power, Endurance, EnduranceRegen }
 
         /// <summary>A bag found with no potion of a kind is not looked at again for this long (unless it changes).</summary>
         public const long NoPotionRecheckMilliseconds = 30_000;
@@ -47,8 +47,8 @@ namespace DOL.GS
             // timer group -> tick the next drink of that group is allowed
             public readonly ConcurrentDictionary<int, long> Timers = new();
             // per kind: no bag look before this tick while the inventory revision is unchanged
-            public readonly long[] SkipUntil = new long[4];
-            public readonly int[] SkipRevision = new int[4];
+            public readonly long[] SkipUntil = new long[(int)Kind.EnduranceRegen + 1];
+            public readonly int[] SkipRevision = new int[(int)Kind.EnduranceRegen + 1];
             public int CompanionBagRevision;
             public int Drinking;
         }
@@ -62,6 +62,7 @@ namespace DOL.GS
             "Heal" => Kind.Heal,
             "PowerHeal" => Kind.Power,
             "EnduranceHeal" => Kind.Endurance,
+            "EnduranceRegenBuff" => Kind.EnduranceRegen,
             _ => Kind.None,
         };
 
@@ -71,6 +72,7 @@ namespace DOL.GS
             eSpellType.Heal => Kind.Heal,
             eSpellType.PowerHeal => Kind.Power,
             eSpellType.EnduranceHeal => Kind.Endurance,
+            eSpellType.EnduranceRegenBuff => Kind.EnduranceRegen,
             _ => Kind.None,
         };
 
@@ -134,17 +136,36 @@ namespace DOL.GS
                 return;
             bool fighting = bot.InCombat;
             bool recovery = !fighting && CompanionOptions165.Choice(bot, CompanionOptions165.PotionsKey) == 1;
-            if (!fighting && !recovery || bot.IsSitting && (!recovery || !bot.IsRecoveryResting))
+            if (bot.IsSitting && (fighting || !bot.IsRecoveryResting))
                 return;
-            if (bot.HealthPercent <= (fighting ? HealWhenHitPercent : HealAfterKillPercent) && !bot.IsAttacking &&
+            if ((fighting || recovery) &&
+                bot.HealthPercent <= (fighting ? HealWhenHitPercent : HealAfterKillPercent) && !bot.IsAttacking &&
                 TryDrink(bot, Kind.Heal, recovery))
                 return;
             bool usesPower = bot.MaxMana > 0 && bot.CharacterClass?.ManaStat is not null and not eStat.UNDEFINED;
-            if (usesPower && bot.ManaPercent <= (fighting ? PowerPercent : RecoveryPowerPercent))
-                TryDrink(bot, Kind.Power, recovery);
-            else if (!usesPower && bot.EndurancePercent <= EndurancePercent)
-                TryDrink(bot, Kind.Endurance, recovery);
+            if ((fighting || recovery) && usesPower &&
+                bot.ManaPercent <= (fighting ? PowerPercent : RecoveryPowerPercent) && TryDrink(bot, Kind.Power, recovery))
+                return;
+
+            bool weaponUser = bot.CharacterClass != null && DOL.AI.Brain.BotBrain.MeleeBuffHelps(bot.CharacterClass);
+            if (!WantsCompanionEndurance(usesPower, weaponUser, bot.EndurancePercent))
+                return;
+
+            if (!fighting)
+            {
+                // Cast-time draughts get a safe window between fights. Let existing endurance
+                // regeneration do the work before spending a charge on either kind of drink.
+                if (bot.effectListComponent.GetSpellEffects(eEffect.EnduranceRegenBuff).Any(effect =>
+                    !effect.IsEnded && !effect.IsEnding))
+                    return;
+                if (TryDrink(bot, Kind.EnduranceRegen, wakeToDrink: true))
+                    return;
+            }
+            TryDrink(bot, Kind.Endurance, wakeToDrink: !fighting);
         }
+
+        public static bool WantsCompanionEndurance(bool usesPower, bool weaponUser, int endurancePercent) =>
+            endurancePercent <= EndurancePercent && (!usesPower || weaponUser);
 
         /// <summary>GameBot.TakeDamage: an emergency heal draught.</summary>
         public static void OnDamaged(GameBot bot)
@@ -199,6 +220,7 @@ namespace DOL.GS
             if (line == null)
                 return false;
             ConcurrentDictionary<int, long> timers = state.Timers;
+            bool enduranceNeedsCastWindow = false;
             for (eInventorySlot slot = eInventorySlot.FirstBackpack; slot <= eInventorySlot.LastBackpack; slot++)
             {
                 DbInventoryItem item = bot.Inventory.GetItem(slot);
@@ -218,7 +240,14 @@ namespace DOL.GS
                 }
                 if (spell.CastTime > 0 && (bot.IsCasting || bot.attackComponent.AttackState) ||
                     spell.IsHealing && spell.IsInstantCast && bot.IsAttacking)
+                {
+                    if (kind == Kind.Endurance)
+                    {
+                        enduranceNeedsCastWindow = true;
+                        continue; // An instant endurance restore farther down the bag can still be legal.
+                    }
                     return false;
+                }
                 if (bot.IsSitting)
                 {
                     if (!wakeToDrink || !bot.IsRecoveryResting || bot.InCombat)
@@ -233,7 +262,8 @@ namespace DOL.GS
                 FeatureCounters165.Add($"bot_potion_{kind.ToString().ToLowerInvariant()}");
                 return true;
             }
-            MarkSkip(state, k, now + NoPotionRecheckMilliseconds, revision);
+            if (!enduranceNeedsCastWindow)
+                MarkSkip(state, k, now + NoPotionRecheckMilliseconds, revision);
             return false;
         }
 

@@ -725,7 +725,9 @@ public static class AutonomousPetSupport
             if (theurgistPet.Spell == null && !periodTheurgistHolds)
                 theurgistPet = ChooseCastableByRank(owner, spells, eSpellType.SummonTheurgistPet,
                     owner is GameBot { IsEndgameCompanion: true });
-            if (theurgistPet.Spell != null && owner.IsWithinRadius(combatTarget, theurgistPet.Spell.CalculateEffectiveRange(owner)))
+            if (theurgistPet.Spell != null && owner.IsWithinRadius(combatTarget, theurgistPet.Spell.CalculateEffectiveRange(owner)) &&
+                (owner is not GameBot castingBot || castingBot.Brain is not BotBrain casterBrain ||
+                 !casterBrain.SpellOptionBlocks(theurgistPet.Spell, combatTarget)))
             {
                 if (CastPreservingTarget(owner, combatTarget, theurgistPet.Spell, theurgistPet.Line))
                 {

@@ -4,6 +4,12 @@ The newest version is first.
 
 ## 1.2 (coming next)
 
+- Theurgist companions maintain travel speed on the move, buff melee allies with haste and damage add, and keep pulsing bladeturn up when the group needs it and power allows.
+- Theurgist elementals obey companion attack and power-saving settings.
+- Spellcrafting identifies Albion's Air focus gems as Wind Magic Focus.
+- Melee Minstrel companions can keep their ablative song up with twisting disabled.
+- Companions use endurance potions from inventory at low endurance. Invigoration draughts use their period two-minute duration.
+
 - Abermenai assault parties rally using a walkable approach to the outer gate.
 - Thidranki assault parties try other verified routes to the inner gate after a failed approach and keep pressing briefly while that gate takes damage.
 - Battleground logs identify Abermenai's rally route, Thidranki's inner-gate progress, and why assaults end in either bracket.

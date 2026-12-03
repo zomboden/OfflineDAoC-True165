@@ -52828,6 +52828,10 @@
   {
    "sql": "UPDATE DataQuest SET MaxLevel = 50 WHERE ID IN (20228,20229,20230,20231,20251,20252,20253,20254,21021,21022) AND MaxLevel < 50",
    "reason": "Epic access: required Connla's Well, Strange Matters Indeed and Darksong's Dirge remain available through level 50 as a quality-of-life exception"
+  },
+  {
+   "sql": "UPDATE Spell SET Duration = 120 WHERE Type = 'EnduranceRegenBuff' AND SpellID IN (8079,8080,31027,31030,92192,92193,92194,92195) AND Duration <> 120",
+   "reason": "Issue 29: Restore two-minute Invigoration potions. Mythic 1.85 notes document the later increase from two minutes to five."
   }
  ]
 }

@@ -164,10 +164,15 @@ namespace DOL.GS
         /// damage chant when known, else the endurance song.
         /// </summary>
         public static eSpellType DefaultFightSong(eCharacterClass characterClass, ICollection<eSpellType> known,
-            bool casterHeavyGroup, bool anotherSkaldChants, bool rvr)
+            bool casterHeavyGroup, bool anotherSkaldChants, bool rvr, bool preferMelee = false)
         {
-            if (characterClass == eCharacterClass.Minstrel && casterHeavyGroup && known.Contains(eSpellType.PowerRegenBuff))
-                return eSpellType.PowerRegenBuff;
+            if (characterClass == eCharacterClass.Minstrel)
+            {
+                if (!preferMelee && casterHeavyGroup && known.Contains(eSpellType.PowerRegenBuff))
+                    return eSpellType.PowerRegenBuff;
+                if (known.Contains(eSpellType.AblativeArmor))
+                    return eSpellType.AblativeArmor;
+            }
             if (characterClass == eCharacterClass.Skald && anotherSkaldChants)
             {
                 if (rvr && known.Contains(eSpellType.SpeedEnhancement))

@@ -434,6 +434,7 @@ namespace DOL.UnitTests
         }
 
         [TestCase(typeof(ClassEnchanter))]
+        [TestCase(typeof(ClassTheurgist))]
         [TestCase(typeof(ClassSorcerer))]
         [TestCase(typeof(ClassHealer))]
         [TestCase(typeof(ClassRunemaster))]

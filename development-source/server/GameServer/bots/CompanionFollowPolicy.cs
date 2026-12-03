@@ -80,7 +80,7 @@ namespace DOL.GS
             bot.CharacterClass != null &&
             (eCharacterClass)bot.CharacterClass.ID is
                 (eCharacterClass.Enchanter or eCharacterClass.Sorcerer or
-                 eCharacterClass.Healer or eCharacterClass.Runemaster or eCharacterClass.Warden);
+                 eCharacterClass.Healer or eCharacterClass.Runemaster or eCharacterClass.Warden or eCharacterClass.Theurgist);
 
         public static bool IsNativeCompanionTravelSpeed(GameBot bot, Spell spell) =>
             HasNativeTravelSpeed(bot) &&

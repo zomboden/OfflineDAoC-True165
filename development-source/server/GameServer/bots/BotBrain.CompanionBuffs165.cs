@@ -7,21 +7,28 @@ namespace DOL.AI.Brain
     public partial class BotBrain
     {
         private bool UsesVeteranBuffing => Classic165Mode.IsOn && BotBody?.IsPlayerCompanion == true;
-        private bool ManagesRunemasterBladeturn =>
-            UsesVeteranBuffing && BotBody.CharacterClass?.ID == (int)eCharacterClass.Runemaster;
+        private bool ManagesTheurgistBuffs =>
+            UsesVeteranBuffing && BotBody.CharacterClass?.ID == (int)eCharacterClass.Theurgist;
+        private bool ManagesCasterBladeturn =>
+            ManagesTheurgistBuffs || UsesVeteranBuffing && BotBody.CharacterClass?.ID == (int)eCharacterClass.Runemaster;
 
-        private long _nextRunemasterBladeturnTick;
+        private long _nextCasterBladeturnTick;
+
+        public static bool IsTheurgistWeaponBuff(Spell spell) =>
+            spell is { IsPulsing: false, Target: eSpellTarget.REALM,
+                SpellType: eSpellType.CombatSpeedBuff or eSpellType.DamageAdd };
 
         public static bool IsGroupBladeturnPulse(Spell spell) =>
             spell is { SpellType: eSpellType.Bladeturn, Target: eSpellTarget.GROUP, IsPulsing: true };
 
-        private bool TryMaintainRunemasterBladeturn()
+        private bool TryMaintainCasterBladeturn()
         {
-            if (!ManagesRunemasterBladeturn)
+            if (!ManagesCasterBladeturn)
                 return false;
 
             GameBot bot = BotBody;
-            int choice = CompanionOptions165.Choice(bot, "runempbt");
+            bool theurgist = ManagesTheurgistBuffs;
+            int choice = theurgist ? 0 : CompanionOptions165.Choice(bot, "runempbt");
             var active = bot.effectListComponent.GetPulseEffects().FirstOrDefault(effect =>
                 !effect.IsEnding && !effect.IsEnded && IsGroupBladeturnPulse(effect.SpellHandler?.Spell));
             if (choice == 2)
@@ -30,11 +37,18 @@ namespace DOL.AI.Brain
                 return false;
             }
 
+            if (theurgist && active != null &&
+                bot.Mana <= Math.Max(BotSpellPower.PulseCost(bot, active.SpellHandler.Spell), bot.MaxMana / 5))
+            {
+                active.End();
+                return false;
+            }
+
             long now = GameLoop.GameLoopTime;
             if (active != null || bot.Group is not { MemberCount: > 1 } group || bot.IsCasting ||
                 bot.castingComponent.HasPendingSkillRequests || bot.IsCrowdControlled || bot.IsSilenced ||
                 bot.IsRecoveryResting || bot.IsOnStableMasterRoute || HasResurrectionDuty() ||
-                BladeturnFeedsBoss() || now < _nextRunemasterBladeturnTick)
+                BladeturnFeedsBoss() || now < _nextCasterBladeturnTick)
                 return false;
 
             bool fighting = bot.InCombat || HasAggro || bot.IsAttacking;
@@ -52,10 +66,17 @@ namespace DOL.AI.Brain
             int reserve = BotSpellPower.PulseCost(bot, spell) * 3;
             if (choice == 0)
                 reserve = Math.Max(reserve, bot.MaxMana / 5);
+            if (theurgist)
+                reserve = Math.Max(reserve, bot.MaxMana / 3);
             if (bot.Mana < bot.PowerCost(spell) + reserve)
                 return false;
+            if (theurgist && group.GetMembersInTheGroup().Any(member =>
+                member != bot && member.IsAlive && bot.IsWithinRadius(member, Math.Max(350, spell.CalculateEffectiveRange(bot))) &&
+                member.effectListComponent.GetPulseEffects().Any(effect =>
+                    !effect.IsEnding && !effect.IsEnded && IsGroupBladeturnPulse(effect.SpellHandler?.Spell))))
+                return false;
 
-            _nextRunemasterBladeturnTick = now + Math.Max(1750, spell.CastTime + 500);
+            _nextCasterBladeturnTick = now + Math.Max(1750, spell.CastTime + 500);
             var previous = bot.TargetObject;
             try
             {

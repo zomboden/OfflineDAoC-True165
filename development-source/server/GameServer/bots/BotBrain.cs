@@ -2557,7 +2557,7 @@ namespace DOL.AI.Brain
                 return false;
             }
 
-            if (TryMaintainRunemasterBladeturn())
+            if (TryMaintainCasterBladeturn())
                 return true;
 
             bool autonomousPetUpkeep = bot.CharacterClass != null &&
@@ -2572,7 +2572,7 @@ namespace DOL.AI.Brain
                                  AutonomousPetSupport.ShouldMaintainRoutinePetBuff(spell, false)) &&
                                 (!waitingForLeader || CompanionFollowPolicy.CanStopForNativeTravelSpeed(bot, spell)) &&
                                 !BotSongTwistPolicy.IsReservedPulse(bot, spell) &&
-                                !(ManagesRunemasterBladeturn && IsGroupBladeturnPulse(spell)) &&
+                                !(ManagesCasterBladeturn && IsGroupBladeturnPulse(spell)) &&
                                 !BaseBuffLeftToGroupmate(spell) &&
                                 !BladeturnBlocked(spell))   // df-bosses L3
                 .DistinctBy(spell => spell.ID)
@@ -2593,10 +2593,11 @@ namespace DOL.AI.Brain
             IEnumerable<Spell> candidates = known
                 .Where(spell => BotMaintenancePulsePolicy.CanMaintain(spell, maintenancePulse))
                 .Where(spell => spell.SpellType != eSpellType.SpeedEnhancement || traveling &&
-                    (!ManagesRunemasterBladeturn || !GroupmateHasStrongerSpeed(spell)))
+                    (!ManagesCasterBladeturn || !GroupmateHasStrongerSpeed(spell)))
                 .OrderByDescending(spell => spell.SpellType == eSpellType.SpeedEnhancement && traveling)
                 // True 1.65: by buff type first (Value compared across types put endurance regeneration, value 1-5,
                 // after everything else, when the concentration had run out)
+                .ThenByDescending(spell => ManagesTheurgistBuffs && IsTheurgistWeaponBuff(spell))
                 .ThenBy(BuffUpkeepPriority)
                 .ThenByDescending(spell => spell.Value)
                 .ThenByDescending(spell => spell.Level);
@@ -3575,7 +3576,7 @@ namespace DOL.AI.Brain
                 }
             }
             return BotSongTwistPolicy.DefaultFightSong(cls, known, BotSongTwistPolicy.CasterHeavy(powerUsers, others),
-                anotherSkald, bot.CurrentRegion?.IsRvR == true);
+                anotherSkald, bot.CurrentRegion?.IsRvR == true, PerformerMelees);
         }
 
         private bool CastCoordinatedBuff(Spell spell, bool? queued = null)
@@ -3725,7 +3726,8 @@ namespace DOL.AI.Brain
         /// </summary>
         public static bool IsMaintainableClassBuff(Spell spell, bool classic165) => spell?.SpellType switch
         {
-            eSpellType.CombatSpeedBuff => classic165 && spell.IsConcentration && !spell.IsPulsing,
+            eSpellType.CombatSpeedBuff => classic165 && !spell.IsPulsing &&
+                (spell.IsConcentration || spell.Target == eSpellTarget.REALM && spell.Duration == 1_200_000),
             eSpellType.SpeedEnhancement or
             eSpellType.BodySpiritEnergyBuff or eSpellType.HeatColdMatterBuff or
             eSpellType.SpiritResistBuff or eSpellType.EnergyResistBuff or eSpellType.HeatResistBuff or
@@ -5495,22 +5497,23 @@ namespace DOL.AI.Brain
         /// hybrids) does too unless its "Save power" AI Option is off or it is a healer set to attack (owner 2026-11-06).
         /// The tank may be a tank-class companion, gamebot or the player.
         /// </summary>
-        private bool SavePowerForGroup()
+        private bool SavePowerForGroup(GameObject targetOverride = null)
         {
             GameBot bot = BotBody;
             if (!Classic165Mode.IsOn || bot == null || Body.ManaPercent >= BotCasterPriority.SavePowerBelowPercent)
                 return false;
+            GameObject currentTarget = targetOverride ?? Body.TargetObject;
             int savePower = bot.IsPlayerCompanion ? CompanionOptions165.Choice(bot, "savepower") : 0;
             if (savePower == CompanionSpellOptions165.SavePowerNoFinish)
                 return true;
-            if (Body.TargetObject is GameKeepDoor { IsAlive: true } && bot.IsPlayerCompanion)
+            if (currentTarget is GameKeepDoor { IsAlive: true } && bot.IsPlayerCompanion)
             {
                 bool healerAttacking = RoleChoice == 2 && bot.CharacterClass != null &&
                     CompanionSpellOptions165.UsesHealerRoleRow((eCharacterClass)bot.CharacterClass.ID);
                 return savePower == CompanionSpellOptions165.SavePowerStrict ||
                     Body.Group != null && BotCasterPriority.CompanionSavesPower(savePower, healerAttacking);
             }
-            if (Body.TargetObject is not GameNPC target || target is GameBot || !target.IsAlive)
+            if (currentTarget is not GameNPC target || target is GameBot || !target.IsAlive)
                 return false;
             // The original explicit mode keeps its PvE finishing exception.
             if (savePower == CompanionSpellOptions165.SavePowerStrict)
@@ -5840,7 +5843,7 @@ namespace DOL.AI.Brain
             }
             else if (!casted && type == eCheckSpellType.Offensive)
             {
-                if (TryMaintainRunemasterBladeturn()) return true;
+                if (TryMaintainCasterBladeturn()) return true;
                 // df-bosses L2: from where the target takes no damage, no attack spell: the caller walks in to range
                 if (BeyondTargetDamageRange()) return false;
                 if (TryPvpCrowdControl()) return true;
