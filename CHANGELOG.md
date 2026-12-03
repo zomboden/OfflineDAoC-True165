@@ -4,6 +4,8 @@ The newest version is first.
 
 ## 1.2 (coming next)
 
+- The mini-group stance toggle has larger, bolder text centered above the party health bars.
+
 - Corrected six Tuscaran Glacier armor appearances using the 1.64 class models. Brittle Bone Gloves now require Bonedancer, matching the period item record.
 - Restored seven missing Glacier armor pieces to documented sources, including Ice-Shadow Boots on Council Hord. Content checks also cover Runed Tuscarian Pants on Suttung and the three vest drops on Fornfrusenen Shard.
 

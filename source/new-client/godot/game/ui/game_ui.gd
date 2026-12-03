@@ -772,18 +772,24 @@ func _build_minigroup() -> void:
 	w.add_child(_mini_rows)
 	# the group's companion stance, one click moves it on (owner 2026-10-30, new client only; PASSIVE 2026-11-11):
 	# AGGRESSIVE -> DEFENSIVE -> PASSIVE -> AGGRESSIVE, sent as the typed /aggressive, /defensive, /passive; the server's
-	# op 30 says which it is (Server.companion_stance). Small and dim in the top-right corner
+	# op 30 says which it is (Server.companion_stance).
 	_stance = Button.new()
 	_stance.flat = true
 	_stance.focus_mode = Control.FOCUS_NONE
-	_stance.add_theme_font_override("font", UiArt.font(true))
-	_stance.add_theme_font_size_override("font_size", 6)
-	_stance.anchor_left = 1.0
-	_stance.anchor_right = 1.0
-	_stance.offset_left = -52
-	_stance.offset_right = -4
-	_stance.offset_top = -1
-	_stance.offset_bottom = 8
+	_stance.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var stance_font := FontVariation.new()
+	stance_font.base_font = UiArt.font(true)
+	stance_font.variation_embolden = 0.25
+	_stance.add_theme_font_override("font", stance_font)
+	_stance.add_theme_font_size_override("font_size", 9)
+	UiArt.themed(_stance)
+	# Centre within the header, clear of the corner controls. Rows are laid out below the button.
+	_stance.anchor_left = 0.5
+	_stance.anchor_right = 0.5
+	_stance.offset_left = -43
+	_stance.offset_right = 43
+	_stance.offset_top = 4
+	_stance.offset_bottom = 20
 	_stance.tooltip_text = "Your companions' stance (the whole group). Click to cycle AGGRESSIVE / DEFENSIVE / PASSIVE " 		+ "(passive: they stop fighting and only follow you - for retreating or running through an area)"
 	_stance.visible = false
 	_stance.pressed.connect(func():
@@ -797,7 +803,7 @@ var _stance: Button
 ## the stance button: the command its click sends from each stance (the cycle), and each stance's label and colour
 const STANCE_NEXT_COMMAND := {0: "/defensive", 1: "/passive", 2: "/aggressive"}
 const STANCE_LABEL := {0: "AGGRESSIVE", 1: "DEFENSIVE", 2: "PASSIVE"}
-const STANCE_COLOR := {0: Color(1.0, 0.62, 0.45, 0.75), 1: Color(0.55, 0.75, 1.0, 0.75), 2: Color(0.62, 0.90, 0.62, 0.75)}
+const STANCE_COLOR := {0: Color(1.0, 0.62, 0.45), 1: Color(0.55, 0.75, 1.0), 2: Color(0.62, 0.90, 0.62)}
 
 
 func _show_stance() -> void:
