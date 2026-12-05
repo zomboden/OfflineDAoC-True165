@@ -34,12 +34,11 @@ Offline DAoC Original was my first iteration of Offline DAoC, before I moved on 
 
 ## Download and play
 
-**[Download v1.0](https://github.com/zomboden/OfflineDAoC-True165/releases/latest)**, no Git or AI tools needed.
-**Already playing v0.1 to v0.6?** The same downloader updates your game in place with a much smaller download
-(the downloader shows the size). Your account, characters, companions and bots stay as they are.
+**[Download the latest release](https://github.com/zomboden/OfflineDAoC-True165/releases/latest)**.
+The Windows downloader handles new installs and updates. Your account, characters, companions and bots carry
+over when you update a supported install.
 
-1. On the release page, under **Assets**, download **`Download-OfflineDAoC-True165-v1.0.zip`** (just the
-   downloader, a few KB).
+1. Under **Assets**, download the small `Download-OfflineDAoC-True165-v*.zip` file for that release.
 2. Put it in a folder with a short path, such as `C:\Games\OfflineDAoC`. Right-click it, choose **Extract All…**,
    and open the extracted folder.
 3. Close the game and the launcher if they're running. Then double-click **`GET-OFFLINE-DAOC-TRUE165.cmd`**. If
@@ -79,23 +78,30 @@ rules on top, and replaces content that freeshards added later with period data.
 
 ## Built from period data
 
-The 1.65 world is rebuilt from **about 85,000 pages of period data**, collected from the public sources players
-used at the time:
+The private research archive holds **111,100 indexed records** from sources including Allakhazam, Camelot
+Warcry, Uthgard's 1.65 bestiary and CapnBry's radar data. These cover quests, items, loot, merchant stock
+and monster locations. CapnBry's radar data includes **176,970 live-server sightings**.
 
-| Source | Pages | What it gave |
-|---|---|---|
-| Uthgard bestiary (a 1.65 recreation) | about 25,000 | monsters, items and measured drop rates from players' kill logs |
-| Allakhazam, the current site | about 24,700 | monsters, items, quests and zones, with player comments |
-| Allakhazam as it read in 2001-2004 (Wayback Machine) | about 17,000 | period item stats, monster loot, merchant stock and quest walkthroughs |
-| Camelot Warcry (Wayback Machine, 2001-2004) | about 11,600 | quest spoilers, items and news |
-| CapnBry's DAoC radar | about 6,000 | monster positions and levels from 176,970 live-server sightings |
+The archive also includes **841,297 Freddyshouse posts** across **54,413 threads**, **three Prima guides**
+(*The Atlas*, *Revised & Expanded*, and *Shrouded Isles*), and **96 Kirstena map files**.
 
-The patch 1.64 client's own data files supplied the recipe list, the class and race tables and the pre-game
-screens.
+The client collection includes **12 archived installation discs** plus an installed **1.64 client**:
 
-Period sources come first: an item, drop or spawn stays only when the period data supports it, and nothing is
-invented unless no source exists. **The period data itself is not in this repository at this time.** What's here
-is the result: the world database and the content files built from it.
+| Date | Client or media |
+|---|---|
+| September 2001 | DAoC 1.04 retail (1 disc) |
+| November 2002 | Shrouded Isles retail (1 disc) |
+| April 2003 | DAoC 1.61 Gold Edition (2 discs) |
+| August 2003 | DAoC 1.64 trial client (installed reference copy) |
+| October 2003 | Trials of Atlantis (2 discs) |
+| November 2004 | DAoC 1.72 with Shrouded Isles (2 discs) and Catacombs (4 discs) |
+
+The original 1.64 client is the closest client reference for recipes, class and race tables, and pre-game
+screens. The 1.61 Gold Edition is a secondary reference. Later discs help identify when content changed.
+The playable world targets Classic and Shrouded Isles as of patch 1.65. Period evidence takes priority when
+verifying items, drops and spawns.
+
+The repository contains the resulting world database and content files. The raw research archive stays private.
 
 ## What True 1.65 has
 
