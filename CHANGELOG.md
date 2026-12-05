@@ -4,6 +4,12 @@ The newest version is first.
 
 ## 1.3 (coming next)
 
+- Midgard gamebots walk through the West Svealand border keep gate without stopping on their own side. Closed gates still block opposing realms.
+- Gamebots near the Albion and Hibernia Traveler's Inns look for a reachable service spot. Realm Exchange visits can retry a different interior spot so bots leave the broker clear for players.
+- Abermenai coordinates guard fights, Murdaigean and Abermenai use verified melee approaches to the gates, and Thidranki can carry on briefly after casualties when both gates are breached.
+- Huldu hunter and Siog footpad bot camps now anchor on the existing, period-backed monster spawns.
+- Valewalker companions and gamebots use lifedrain to recover when a groupmate holds the target, snare fleeing realm opponents, and can prepare Nature's Shield against incoming ranged attacks.
+
 - Companions shed the green stealth effect when they reveal themselves in combat.
 - Companion AI Options show the spell details for resistance debuffs, including Negate Hardiness, Negate Spirit, and Negate Dissipation.
 

@@ -1253,6 +1253,13 @@ namespace DOL.GS
                     _verifiedApproachZone = _serviceNpc.CurrentZone;
                     _verifiedApproachRadius = interactionRadius;
                 }
+                else if (TryResolveAuditedInnService(bot, _serviceNpc, rawPoint, interactionRadius, out point))
+                {
+                    _verifiedApproachTarget = rawPoint;
+                    _verifiedApproachPoint = point;
+                    _verifiedApproachZone = _serviceNpc.CurrentZone;
+                    _verifiedApproachRadius = interactionRadius;
+                }
                 else if (!_serviceFarApproach.ShouldSearch(AutonomousServiceReachability.Key(_serviceNpc), distance, GameLoop.GameLoopTime))
                 {
                     // Far from it and getting closer: walk toward the service; the spot beside it is searched once the bot
@@ -6766,7 +6773,14 @@ namespace DOL.GS
             bool resolved = AutonomousRouteHotspotRepair.TryResolveJordheimServiceApproach(nav,
                 service.CurrentZone, bot.CurrentRegionID, new(bot.X, bot.Y, bot.Z),
                 new(service.X, service.Y, service.Z), Math.Max(32, GS.ServerProperties.Properties.WORLD_PICKUP_DISTANCE), out safe);
-            if (!resolved)
+            if (!resolved && service is RealmExchangeBroker)
+            {
+                Vector3 broker = new(service.X, service.Y, service.Z);
+                // Recovery may use the same broker only from one of its verified interior interaction spots.
+                resolved = AutonomousSupplyMerchantSpace.TryResolveExchange(nav, bot.CurrentRegion, bot.Realm,
+                    new(bot.X, bot.Y, bot.Z), broker, bot.DatabaseID, GS.ServerProperties.Properties.WORLD_PICKUP_DISTANCE, out safe);
+            }
+            else if (!resolved)
                 resolved = AutonomousRendezvousNavigation.TryChoosePoint(nav, service.CurrentZone,
                     new(service.X, service.Y, service.Z), out safe);
             if (!nav.HasNavmesh(service.CurrentZone) || !resolved ||

@@ -159,7 +159,7 @@ namespace DOL.GS
                     // True 1.65 Mode: border keep doors are also found on the walk itself (beside or without door polygons).
                     GameRealmGate[] walkChecked = GameRealmGate.WalkCheckedInRegion(Owner.CurrentRegionID);
                     if (walkChecked.Length > 0)
-                        MarkGatesOffMesh(pathBuffer.Nodes, pathBuffer.Doors, position, walkChecked);
+                        MarkGatesOffMesh(pathBuffer.Nodes, pathBuffer.Doors, position, walkChecked, Owner.Realm);
                     // Battleground keep gates are found on the walk too: the navmesh does not seal every one (Caer Caledon,
                     // BG250 N1: the terrain under the gatehouse's floor plate walks past both shut gates).
                     GameKeepDoor[] keepGates = WalkCheckedKeepGates(Owner.CurrentRegionID);
@@ -446,7 +446,7 @@ namespace DOL.GS
         /// stops there). Cheap: a bounding box test per gate (a region has a handful), segments only near one.
         /// </summary>
         public static int MarkGatesOffMesh(RingQueue<WrappedPathfindingNode> nodes, Dictionary<WrappedPathfindingNode, List<GameDoorBase>> doors,
-            Vector3 origin, IReadOnlyList<GameRealmGate> gates)
+            Vector3 origin, IReadOnlyList<GameRealmGate> gates, eRealm actorRealm = eRealm.None)
         {
             if (nodes.Count == 0 || gates.Count == 0)
                 return 0;
@@ -459,7 +459,11 @@ namespace DOL.GS
             List<(int Segment, float Stop, GameDoorBase Door)> crossings = null;
             foreach (GameRealmGate gate in gates)
             {
-                if (gate == null || gate.X < minX - GameRealmGate.DoorwayHalfWidth || gate.X > maxX + GameRealmGate.DoorwayHalfWidth ||
+                // An actor of the owning realm can always cross its border gate. Adding a
+                // stop at the current position inside its footprint repeatedly canceled the next
+                // movement segment at the West Svealand gate. Enemy stops still track gate state.
+                if (gate == null || gate.IsBorderKeep && GameRealmGate.IsOwnerRealm(actorRealm) && gate.Realm == actorRealm ||
+                    gate.X < minX - GameRealmGate.DoorwayHalfWidth || gate.X > maxX + GameRealmGate.DoorwayHalfWidth ||
                     gate.Y < minY - GameRealmGate.DoorwayHalfWidth || gate.Y > maxY + GameRealmGate.DoorwayHalfWidth)
                     continue;
                 Vector3 door = new(gate.X, gate.Y, gate.Z);

@@ -34,7 +34,7 @@ public static class AutonomousBattlegroundWave
     private const long PartyRegroupMilliseconds = 45_000;
     private const long InnerGateProgressGrace = 90_000;
 
-    internal static bool CoordinatesGuardFight(ushort region) => region is 251 or 252;
+    internal static bool CoordinatesGuardFight(ushort region) => region is 251 or 252 or 253;
 
     public enum RallyDecision { Hold, Push, Regroup }
 
@@ -131,7 +131,9 @@ public static class AutonomousBattlegroundWave
             if (wave.Party != null)
             {
                 TrackThidrankiInnerGate(wave, bracket, central, bot.Realm, now);
-                if (wave.PartyAlive < WaveSpentNearKeep)
+                bool finishingBreach = CanFinishFreshBreach(bracket.RegionId, wave.PartyAlive, wave.NearKeep,
+                    now, wave.InnerGateProgressUntil, KeepRaidDoors.Sealed(central));
+                if (wave.PartyAlive < WaveSpentNearKeep && !finishingBreach)
                     EndWave(wave, bot.Realm, bracket, now, regroup: true, reason: "party-depleted");
                 else if (wave.PartyRegroupUntil != 0)
                 {
@@ -145,7 +147,7 @@ public static class AutonomousBattlegroundWave
                         EndWave(wave, bot.Realm, bracket, now, regroup: true, reason: "regroup-expired");
                 }
                 else if (now - wave.GoingSince >= WaveSpentCheckMilliseconds && wave.NearKeep < WaveSpentNearKeep &&
-                         !HoldThidrankiGateProgress(bracket.RegionId, wave.PartyAlive, wave.NearKeep, now, wave.InnerGateProgressUntil))
+                         !finishingBreach && !HoldThidrankiGateProgress(bracket.RegionId, wave.PartyAlive, wave.NearKeep, now, wave.InnerGateProgressUntil))
                 {
                     if (CoordinatesGuardFight(bracket.RegionId) && !wave.PartyRegroupUsed &&
                         wave.Staging.HasValue && KeepRaidDoors.Sealed(central))
@@ -299,7 +301,13 @@ public static class AutonomousBattlegroundWave
             RallyDecision decision = DecideRally(wave.Mustered.Count, hasHealer, now - wave.GoingSince);
             if (decision == RallyDecision.Hold)
                 return true;
-            if (decision == RallyDecision.Regroup || now - wave.GoingSince >= 2 * RallyWaitMilliseconds)
+            long formationLimit = bracket.RegionId == 253 ? 3 * RallyWaitMilliseconds : 2 * RallyWaitMilliseconds;
+            // Even on the expiry turn, try an already supported party. A bad roster still
+            // ends after a bounded interval so the rally cannot hold the realm indefinitely.
+            bool expired = now - wave.GoingSince >= formationLimit &&
+                (bracket.RegionId != 253 || wave.Mustered.Count < RallyReady || !hasHealer ||
+                 now - wave.GoingSince >= formationLimit + 15_000);
+            if (decision == RallyDecision.Regroup || expired)
             {
                 EndWave(wave, bot.Realm, bracket, now, regroup: true, reason:
                     decision == RallyDecision.Regroup ? "rally-short" : "party-formation-expired");
@@ -418,6 +426,9 @@ public static class AutonomousBattlegroundWave
     public static bool HoldThidrankiGateProgress(ushort region, int alive, int nearby, long now, long until) =>
         region == 252 && alive >= WaveSpentNearKeep && nearby >= 2 && now < until;
 
+    public static bool CanFinishFreshBreach(ushort region, int alive, int near, long now, long until, bool sealedKeep) =>
+        region == 252 && !sealedKeep && alive >= 2 && near >= 2 && now < until;
+
     private static void TrackThidrankiInnerGate(Wave wave, BattlegroundBrackets.Bracket bracket, AbstractGameKeep keep,
         eRealm realm, long now)
     {
@@ -460,7 +471,7 @@ public static class AutonomousBattlegroundWave
             .OrderBy(KeepRaidDoors.Number).FirstOrDefault();
         Vector3? approach = outer == null ? null : KeepRaidDoors.StandOff(central, outer, 700);
         var nav = PathfindingProvider.Instance;
-        if (Classic165Mode.IsOn && bracket.RegionId == 253 && outer != null &&
+        if (Classic165Mode.IsOn && bracket.RegionId is 251 or 253 && outer != null &&
             central.Doors.Values.FirstOrDefault(door => KeepRaidDoors.IsRaidGate(central, door) &&
                 KeepRaidDoors.Number(door) == 2) is { } inner)
         {

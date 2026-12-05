@@ -37,6 +37,18 @@ namespace DOL.GS.Tests
                 Is.EqualTo(expected));
         }
 
+        [TestCase(252, 2, 2, 89_999, false, true)]
+        [TestCase(252, 2, 2, 90_000, false, false)]
+        [TestCase(252, 2, 2, 10_000, true, false)]
+        [TestCase(252, 1, 1, 10_000, false, false)]
+        [TestCase(250, 2, 2, 10_000, false, false)]
+        public void OnlyARecentOpenThidrankiBreachKeepsADepletedPartyMoving(
+            int region, int alive, int nearby, long now, bool sealedKeep, bool expected)
+        {
+            Assert.That(AutonomousBattlegroundWave.CanFinishFreshBreach((ushort)region, alive, nearby, now, 90_000,
+                sealedKeep), Is.EqualTo(expected));
+        }
+
         [TestCase(3, true, 0, AutonomousBattlegroundWave.RallyDecision.Hold)]
         [TestCase(6, true, 10_000, AutonomousBattlegroundWave.RallyDecision.Push)]
         [TestCase(8, false, 49_999, AutonomousBattlegroundWave.RallyDecision.Hold)]

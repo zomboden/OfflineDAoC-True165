@@ -16,10 +16,10 @@ namespace DOL.GS
 
         public static bool UsesLiveAnchor(ushort region, string name) =>
             (region == 200 && name?.ToLowerInvariant() is
-                "orchard nipper" or "lugradan whelp" or "luricaduane" or "hill toad" or "feccan") ||
+                "orchard nipper" or "lugradan whelp" or "luricaduane" or "hill toad" or "feccan" or "siog footpad") ||
             (region == 51 && name?.Equals("large dragonfly", StringComparison.OrdinalIgnoreCase) == true) ||
             (region == 151 && name?.Equals("boobrie hatchling", StringComparison.OrdinalIgnoreCase) == true) ||
-            (region == 100 && name?.ToLowerInvariant() is "huldu outcast" or "green serpent");
+            (region == 100 && name?.ToLowerInvariant() is "huldu outcast" or "green serpent" or "huldu hunter");
 
         /// <summary>
         /// These outdoor spawns contain cliffs, raised props, or isolated mesh

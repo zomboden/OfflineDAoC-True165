@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Runtime.CompilerServices;
 using DOL.AI.Brain;
 using DOL.Database;
@@ -320,6 +321,19 @@ namespace DOL.GS
             return GameServer.ServerRules.IsObjectTypesEqual((eObjectType)style.WeaponTypeRequirement, type);
         }
 
+        private static bool IsNaturesShield(Style style) =>
+            style?.Procs.Any(proc => proc.Spell.SpellType == eSpellType.NaturesShield) == true;
+
+        private static bool FacesRangedAttacker(GameBot bot)
+        {
+            foreach (GameLiving attacker in bot.attackComponent.AttackerTracker.Attackers)
+                if (attacker?.IsAlive == true && attacker.TargetObject == bot &&
+                    !bot.IsWithinRadius(attacker, bot.MeleeAttackRange + 40) && bot.IsObjectInFront(attacker, 120) &&
+                    (attacker.IsCasting || attacker.IsAttacking && attacker.ActiveWeaponSlot == eActiveWeaponSlot.Distance))
+                    return true;
+            return false;
+        }
+
         public static Style Select(GameBot bot, AttackData lastAttack, bool preserveQueued = true)
         {
             if (bot?.Styles == null || !BotWeaponStats.FitsConfiguredSlot(bot, bot.ActiveWeapon,
@@ -334,7 +348,7 @@ namespace DOL.GS
             // is for (a wanted stun, a taunt the tank needs); otherwise the cheap choice below
             bool inReserve = bot.Group?.MemberCount > 1 &&
                 EnduranceReserveApplies(true, bot.EndurancePercent, target?.HealthPercent ?? 100);
-            if (preserveQueued && Usable(bot, queued, lastAttack) && (mayTaunt || ThreatSign(queued) <= 0) &&
+            if (preserveQueued && Usable(bot, queued, lastAttack) && !IsNaturesShield(queued) && (mayTaunt || ThreatSign(queued) <= 0) &&
                 (!IsStunStyle(queued) || StunWanted(bot, target, lastAttack)) &&
                 (!inReserve || queued.StealthRequirement ||
                  ReserveSpendsOn(IsStunStyle(queued), ThreatSign(queued) > 0, target?.TargetObject == bot))) return queued;
@@ -343,12 +357,20 @@ namespace DOL.GS
             double bestValue = 0;
             Style detauntStyle = null;
             Style anytime = null;
+            Style rangedDefense = null;
             Style cheapest = null;
             Style stealthOpener = null;
             bool? stunWanted = null;
             foreach (Style style in bot.Styles)
             {
                 if (!Usable(bot, style, lastAttack)) continue;
+                if (bot.CharacterClass?.ID == (int)eCharacterClass.Valewalker &&
+                    IsNaturesShield(style))
+                {
+                    if (FacesRangedAttacker(bot))
+                        rangedDefense = style;
+                    continue;
+                }
                 // hidden and in place: the stealth opener comes first, whatever its growth (its damage is its own formula)
                 if (style.StealthRequirement)
                 {
@@ -371,7 +393,7 @@ namespace DOL.GS
                     cheapest = style;
                 if (SavageBotCombatPolicy.IsReliableAnytimeStyle(style) && Better(style, anytime)) anytime = style;
             }
-            bot.styleComponent.NextCombatBackupStyle = anytime;
+            bot.styleComponent.NextCombatBackupStyle = rangedDefense ?? anytime;
             if (stealthOpener == null && detauntStyle == null && best != null && inReserve &&
                 !ReserveSpendsOn(IsStunStyle(best), ThreatSign(best) > 0, target?.TargetObject == bot))
                 // M1: grouped and low on endurance - the cheap style, or a plain swing once under 15%

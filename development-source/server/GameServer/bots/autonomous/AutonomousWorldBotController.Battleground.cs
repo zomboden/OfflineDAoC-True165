@@ -31,6 +31,8 @@ namespace DOL.GS
         private long _nextBattlegroundRamCheck;
         private int _battlegroundApproachDoor;
         private Vector3 _battlegroundDoorApproach;
+        private bool _battlegroundGateApproachVerified;
+        private long _nextBattlegroundGateApproachCheck;
         private long _nextBattlegroundRegroupRouteCheck, _nextThidrankiGateRouteCheck;
         private bool _battlegroundRegroupRouteAvailable;
         private Vector3? _thidrankiInnerApproach;
@@ -285,7 +287,10 @@ namespace DOL.GS
                     .Select(realm => BattlegroundBrackets.BotArrival(bracket, realm))
                     .Select(entry => Vector3.Lerp(new(entry.X, entry.Y, entry.Z),
                         central != null ? new(central.X, central.Y, central.Z) : new(entry.X, entry.Y, entry.Z), 0.6f))
-                    .Append(central != null ? new Vector3(central.X, central.Y, central.Z) : current)
+                    .Append(central != null && central.Realm != bot.Realm && Classic165Mode.IsOn &&
+                            bracket.RegionId is 251 or 252 or 253 && ClosedMainGate(central) is { } gate
+                        ? KeepRaidDoors.StandOff(central, gate, 1_600)
+                        : central != null ? new Vector3(central.X, central.Y, central.Z) : current)
                     .ToArray();
                 // squads (veteran-bots review 2026-11-11, rvr-social G7): a realm's roamers in a battleground split into
                 // four packs that head for the same landmark in the same two-minute window, as Thidranki's gank squads
@@ -569,6 +574,8 @@ namespace DOL.GS
                 {
                     _battlegroundApproachDoor = gate.DoorId;
                     _battlegroundDoorApproach = approach;
+                    _battlegroundGateApproachVerified = false;
+                    _nextBattlegroundGateApproachCheck = 0;
                     var zone = bot.CurrentRegion?.GetZone((int)approach.X, (int)approach.Y);
                     var nav = PathfindingProvider.Instance;
                     if (zone != null && nav is { IsAvailable: true } && nav.HasNavmesh(zone) &&
@@ -579,6 +586,12 @@ namespace DOL.GS
                         _battlegroundDoorApproach = floor;
                 }
                 approach = _battlegroundDoorApproach;
+                if ((bracket.RegionId is 251 or 253 || gate.DoorId == 252000301) &&
+                    !TryVerifyBattlegroundGateApproach(bot, central, gate, approach, out approach))
+                {
+                    HoldBattlegroundPosition(bot);
+                    return true;
+                }
                 if (gate.DoorId == 252000302)
                 {
                     Vector3? innerStep = ThidrankiInnerGateStep(bot, central, gate, approach, out precise);
@@ -606,6 +619,54 @@ namespace DOL.GS
                 TraceStorm(this, bot, central, lord, gate, step);
             SetBattlegroundStatus(bot, bracket, "Marching on the keep gate", central.Name, gate.Name);
             return true;
+        }
+
+        private bool TryVerifyBattlegroundGateApproach(GameBot bot, AbstractGameKeep keep, GameKeepDoor gate,
+            Vector3 preferred, out Vector3 approach)
+        {
+            approach = preferred;
+            long now = GameLoop.GameLoopTime;
+            bool failed = _battlegroundGateApproachVerified &&
+                bot.movementComponent?.HasAutonomousPathFailureNear(preferred, 32) == true;
+            if (_battlegroundGateApproachVerified && !failed)
+                return true;
+            if (now < _nextBattlegroundGateApproachCheck)
+                return false;
+
+            _nextBattlegroundGateApproachCheck = now + 5_000;
+            _battlegroundGateApproachVerified = false;
+            var nav = AutonomousKeepApproachNavigation.ForRealm(PathfindingProvider.Instance, bot.CurrentRegion, bot.Realm);
+            Zone zone = gate.CurrentZone;
+            Vector3 here = new(bot.X, bot.Y, bot.Z);
+            Vector3 door = new(gate.X, gate.Y, gate.Z);
+            Vector3 outside = KeepRaidDoors.StandOff(keep, gate, 180) - door;
+            if (!TryFindBattlegroundGateApproach(nav, zone, here, door, outside, preferred, BattlegroundDoorMeleeReach(gate),
+                failed ? preferred : null, out approach))
+                return false;
+            _battlegroundDoorApproach = approach;
+            _battlegroundGateApproachVerified = true;
+            return true;
+        }
+
+        public static bool TryFindBattlegroundGateApproach(IPathfindingMgr nav, Zone zone, Vector3 here,
+            Vector3 door, Vector3 outside, Vector3 preferred, int reach, Vector3? rejected, out Vector3 approach)
+        {
+            approach = default;
+            if (nav is not { IsAvailable: true } || zone == null || !nav.HasNavmesh(zone))
+                return false;
+            Vector3 tangent = Vector3.Normalize(new(-outside.Y, outside.X, 0));
+            foreach (Vector3 raw in new[] { preferred, door + outside, door + outside + tangent * 75,
+                         door + outside - tangent * 75, door + outside * 0.7f })
+            {
+                if (nav.GetClosestPoint(zone, raw, 40, 40, 180, nav.BlockingDoorAvoidanceFilters) is not { } floor ||
+                    Vector3.Dot(floor - door, outside) <= 0 || Vector3.DistanceSquared(floor, door) > reach * reach ||
+                    rejected.HasValue && Vector3.DistanceSquared(floor, rejected.Value) <= 36 * 36 ||
+                    !AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, here, floor))
+                    continue;
+                approach = floor;
+                return true;
+            }
+            return false;
         }
 
         private Vector3? ThidrankiInnerGateStep(GameBot bot, AbstractGameKeep keep, GameKeepDoor gate,

@@ -100,6 +100,19 @@ public class UT_GatePathing165 : RealmGateFixture
             "a shut door's side polygon still finds its door row");
     }
 
+    [TestCase(eRealm.Midgard, 0)]
+    [TestCase(eRealm.Albion, 1)]
+    public void WestSvealandDoorDoesNotInsertAnOwnersCurrentPositionAsAStop(eRealm actor, int expectedStops)
+    {
+        Gate door = NewGate(eRealm.Midgard, 703860, 737877, 5704, 102093501);
+        var nodes = new RingQueue<WrappedPathfindingNode>(8);
+        nodes.Enqueue(new WrappedPathfindingNode(new(703648, 737344, 5706), EDtPolyFlags.Walk));
+        var doors = new System.Collections.Generic.Dictionary<WrappedPathfindingNode, System.Collections.Generic.List<GameDoorBase>>();
+        Assert.That(Pathfinder.MarkGatesOffMesh(nodes, doors, new(703980, 738040, 5706), [door], actor),
+            Is.EqualTo(expectedStops));
+        Assert.That(Pathfinder.CrossesShutGate(NewBot(actor), doors), Is.EqualTo(expectedStops != 0));
+    }
+
     [Test]
     public void AWalkRunsThroughAGateWithin140AndItsHeight()
     {

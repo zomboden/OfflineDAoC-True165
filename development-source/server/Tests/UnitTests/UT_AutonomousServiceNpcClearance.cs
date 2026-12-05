@@ -147,6 +147,9 @@ public class UT_AutonomousServiceNpcClearance
                     Assert.That(AutonomousSupplyMerchantSpace.IsExchangeSpot(region.ID, inn.Broker, spot, 256), Is.True);
                     Assert.That(AutonomousRvrRally.HasRoute(region, nav, inn.Realm, spot, outside.Value), Is.True,
                         $"{inn.Realm} exit from {spot}");
+                    Assert.That(AutonomousSupplyMerchantSpace.TryResolveExchange(nav, region, inn.Realm, outside.Value,
+                        inn.Broker, id + 9, 256, out Vector3 alternate, spot), Is.True, $"{inn.Realm} alternate interior spot");
+                    Assert.That(Vector2.Distance(new(spot.X, spot.Y), new(alternate.X, alternate.Y)), Is.GreaterThanOrEqualTo(40));
                     spots.Add(spot);
                 }
                 Assert.That(spots.Count, Is.GreaterThanOrEqualTo(3), $"{inn.Realm} standing spots");

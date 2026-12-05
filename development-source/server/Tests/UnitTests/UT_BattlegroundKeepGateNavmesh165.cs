@@ -176,7 +176,7 @@ public class UT_BattlegroundKeepGateNavmesh165
                         foreach (eRealm realm in new[] { eRealm.Albion, eRealm.Midgard, eRealm.Hibernia })
                         {
                             GameLocation arrival = BattlegroundBrackets.BotArrival(bracket, realm);
-                            Vector3? approach = regionId == 253
+                            Vector3? approach = regionId is 251 or 253
                                 ? AutonomousBattlegroundWave.FindAbermenaiGateApproach(nav, zone, po, pi)
                                 : start;
                             if (!approach.HasValue)
@@ -191,7 +191,21 @@ public class UT_BattlegroundKeepGateNavmesh165
                                 Walk(muster.Value, approach.Value) != PathfindingStatus.PathFound)
                                 failures.Add($"{name}: {realm} has no usable exterior muster");
                             else
+                            {
                                 TestContext.WriteLine($"BG MUSTER {name} {realm}: {muster.Value}");
+                                if (outer.DoorId is 251000301 or 252000301 or 253000301)
+                                {
+                                    var routes = new AutonomousKeepApproachNavigation(nav, []);
+                                    Vector2 outside = KeepRaidDoors.StandOff(new(po.X, po.Y), outer.Heading,
+                                        new(keep.Point.X, keep.Point.Y), 180);
+                                    Vector3 outward = new(outside.X - po.X, outside.Y - po.Y, 0);
+                                    if (!AutonomousWorldBotController.TryFindBattlegroundGateApproach(routes, zone,
+                                            muster.Value, po, outward, po + outward, 128 + GameDoorBase.DoorwayReach, null, out var melee))
+                                        failures.Add($"{name}: {realm} cannot walk from muster to melee at the outer gate");
+                                    else
+                                        TestContext.WriteLine($"BG OUTER MELEE {name} {realm}: {melee}");
+                                }
+                            }
                         }
                     }
                     if (outer.DoorId == 252000301 && inner.DoorId == 252000302)

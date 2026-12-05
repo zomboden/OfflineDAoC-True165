@@ -76,6 +76,19 @@ namespace DOL.GS
             return Vector2.Normalize(door - new Vector2(authoredBroker.X, authoredBroker.Y));
         }
 
+        internal static bool IsAuditedInnService(ushort region, Vector3 actor, Vector3 service)
+        {
+            Vector2 center = region switch
+            {
+                1 => new(463390, 648150),
+                200 => new(315030, 635770),
+                _ => default
+            };
+            return center != default &&
+                Vector2.DistanceSquared(center, new(actor.X, actor.Y)) <= 650 * 650 &&
+                Vector2.DistanceSquared(center, new(service.X, service.Y)) <= 650 * 650;
+        }
+
         public static bool IsExchangeSpot(ushort region, Vector3 broker, Vector3 position, int radius)
         {
             if (!IsInteractionSpot(broker, position, radius))
@@ -92,7 +105,7 @@ namespace DOL.GS
         }
 
         public static bool TryResolveExchange(IPathfindingMgr nav, Region region, eRealm realm,
-            Vector3 actor, Vector3 broker, long botId, int radius, out Vector3 point)
+            Vector3 actor, Vector3 broker, long botId, int radius, out Vector3 point, Vector3? failedSpot = null)
         {
             if (region == null)
             {
@@ -109,7 +122,9 @@ namespace DOL.GS
             // Favor both sides of the room and keep the direct approach to the broker open for players.
             Vector2 side = new(-front.Y, front.X);
             return TryResolve(nav, region, realm, actor, broker, botId, radius,
-                position => IsExchangeSpot(regionId, broker, position, radius), out point, attempt =>
+                position => IsExchangeSpot(regionId, broker, position, radius) &&
+                    (!failedSpot.HasValue || Vector2.DistanceSquared(new(position.X, position.Y),
+                        new(failedSpot.Value.X, failedSpot.Value.Y)) >= 40 * 40), out point, attempt =>
                 {
                     int slot = (int)((unchecked((ulong)botId) + (uint)attempt) % 18);
                     float lateral = slot % 3 == 2 ? 45 : 80;
@@ -151,9 +166,26 @@ namespace DOL.GS
 
     public sealed partial class AutonomousWorldBotController
     {
+        private long _nextInnServiceApproachCheck;
+
+        private bool TryResolveAuditedInnService(GameBot bot, GameNPC npc, Vector3 center, int radius, out Vector3 point)
+        {
+            point = center;
+            long now = GameLoop.GameLoopTime;
+            Vector3 here = new(bot.X, bot.Y, bot.Z);
+            if (npc is RealmExchangeBroker || now < _nextInnServiceApproachCheck ||
+                !AutonomousSupplyMerchantSpace.IsAuditedInnService(bot.CurrentRegionID, here, center))
+                return false;
+            _nextInnServiceApproachCheck = now + AutonomousSupplyMerchantSpace.RetryAfterFailureMs;
+            var nav = PathfindingProvider.Instance;
+            return AutonomousSupplyMerchantSpace.TryResolve(nav, bot.CurrentRegion, bot.Realm, here, center,
+                bot.DatabaseID, radius, AutonomousZonePointApproach.ClearSightOf(nav, npc.CurrentZone, center), out point);
+        }
+
         private RealmExchangeBroker _exchangeSpotBroker;
         private Vector3? _exchangeSpot;
         private long _exchangeSpotDeadline;
+        private bool _exchangeSpotRetried;
 
         private bool ApproachExchangeBroker(GameBot bot, RealmExchangeBroker broker, int radius)
         {
@@ -163,6 +195,7 @@ namespace DOL.GS
             {
                 _exchangeSpotBroker = broker;
                 _exchangeSpot = null;
+                _exchangeSpotRetried = false;
             }
             if (!_exchangeSpot.HasValue && AutonomousSupplyMerchantSpace.TryResolveExchange(
                 PathfindingProvider.Instance, bot.CurrentRegion, bot.Realm, position, center, bot.DatabaseID, radius, out Vector3 spot))
@@ -183,15 +216,31 @@ namespace DOL.GS
                 long now = GameLoop.GameLoopTime;
                 if (_exchangeSpotDeadline == 0)
                     _exchangeSpotDeadline = now + AutonomousSupplyMerchantSpace.SpotWalkLimitMs;
-                if (now < _exchangeSpotDeadline)
+                Vector3 ordered = _exchangeSpot.Value;
+                if (now < _exchangeSpotDeadline &&
+                    bot.movementComponent?.HasAutonomousPathFailureNear(ordered, 24) != true)
                 {
-                    IssuePath(bot, _exchangeSpot.Value, preciseArrival: true);
+                    IssuePath(bot, ordered, preciseArrival: true);
                     return false;
+                }
+
+                if (!_exchangeSpotRetried)
+                {
+                    _exchangeSpotRetried = true;
+                    if (AutonomousSupplyMerchantSpace.TryResolveExchange(PathfindingProvider.Instance,
+                        bot.CurrentRegion, bot.Realm, position, center, bot.DatabaseID + 9, radius, out Vector3 alternate, ordered))
+                    {
+                        _exchangeSpot = alternate;
+                        _exchangeSpotDeadline = now + AutonomousSupplyMerchantSpace.SpotWalkLimitMs;
+                        IssuePath(bot, alternate, preciseArrival: true);
+                        return false;
+                    }
                 }
             }
 
             // Leave and retry on a later visit if this bot can't reach the interior.
             _exchangeSpot = null;
+            _exchangeSpotRetried = false;
             _serviceNpc = null;
             _nextServiceSearchTick = 0;
             bot.StopMovingOnPath();

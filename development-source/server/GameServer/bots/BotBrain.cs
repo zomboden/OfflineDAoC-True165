@@ -5943,6 +5943,9 @@ namespace DOL.AI.Brain
                 // Thor's Bolt from range; Prima's Thane opens with a bolt and fights in melee).
                 bool meleeHybrid = !PrefersCurrentSpellRange() && (BotBody.CanUsePositionalStyles || BotBody.CanUseAnytimeStyles ||
                      IsMeleeHybridClass((eCharacterClass)BotBody.CharacterClass.ID));
+                if (meleeHybrid && Body.TargetObject is GameLiving drainTarget &&
+                    TryValewalkerRecoveryDrain(drainTarget, holdDamage))
+                    return true;
                 if (meleeHybrid &&
                     (Body.IsWithinRadius(Body.TargetObject, 550) || Body.ManaPercent <= 10 || _hybridOpenedOn == Body.TargetObject))
                     return false;
@@ -6695,7 +6698,9 @@ namespace DOL.AI.Brain
                 case eSpellType.SpeedDecrease:
                 case eSpellType.UnbreakableSpeedDecrease:
                     if (!spell.IsPBAoE && spell.Radius == 0 && Body.TargetObject is GameNPC runner &&
-                        (!BotPvpCrowdControl.PlayerLike(runner) || runner.HealthPercent < BotControlSpells.RunnerHealthPercent) &&
+                        (!BotPvpCrowdControl.PlayerLike(runner) || runner.HealthPercent < BotControlSpells.RunnerHealthPercent ||
+                         BotBody.CharacterClass.ID == (int)eCharacterClass.Valewalker && runner.IsMoving &&
+                         !runner.IsObjectInFront(Body, 110) && !Body.IsWithinRadius(runner, Body.MeleeAttackRange + 40)) &&
                         !LivingHasEffect(runner, spell) && Body.IsWithinRadius(runner, spell.Range))
                         castSpell = true;
                     break;
@@ -6712,6 +6717,35 @@ namespace DOL.AI.Brain
             }
 
             return false;
+        }
+
+        private long _nextValewalkerRecoveryDrain;
+        private bool TryValewalkerRecoveryDrain(GameLiving target, bool holdDamage)
+        {
+            long now = GameLoop.GameLoopTime;
+            if (BotBody.CharacterClass.ID != (int)eCharacterClass.Valewalker ||
+                holdDamage || Body.HealthPercent > 55 || Body.ManaPercent <= 10 ||
+                target.HealthPercent < 25 || Body.IsBeingInterruptedByOther ||
+                now < _nextValewalkerRecoveryDrain || !GroupHoldsTarget(target) ||
+                Body.HarmfulSpells == null)
+                return false;
+
+            Spell drain = null;
+            foreach (Spell spell in Body.HarmfulSpells)
+                if (spell?.SpellType == eSpellType.Lifedrain && (drain == null || spell.Level > drain.Level) &&
+                    CanCastOffensiveSpell(spell))
+                    drain = spell;
+            if (drain == null)
+                return false;
+            if (Body.IsBeingSelfInterrupted && Body.IsAttacking)
+            {
+                Body.StopAttack();
+                return true;
+            }
+            if (Body.IsBeingInterrupted || !CheckOffensiveSpells(drain))
+                return false;
+            _nextValewalkerRecoveryDrain = now + 8_000;
+            return true;
         }
 
         private bool IsMaintenanceTraveling() => BotBody is { } bot &&
