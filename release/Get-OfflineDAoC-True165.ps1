@@ -11,7 +11,7 @@ param(
     [string]$Destination = '',
     # Update: the installed game folder ('pick' opens a folder picker). Default: ask.
     [string]$Update = '',
-    [string]$ReleaseVersion = '1.2',
+    [string]$ReleaseVersion = '1.3',
     # Testing only: read the release files from <folder>\v<version>\ instead of GitHub.
     [string]$LocalAssets = '',
     # Testing only: answer the questions with yes (and 'install' or 'update' instead of asking which).

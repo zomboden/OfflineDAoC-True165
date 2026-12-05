@@ -2,7 +2,7 @@
 
 The newest version is first.
 
-## 1.3 (coming next)
+## 1.3
 
 - Hover over a skill in the trainer preview to see its full description, including spells and styles you have yet to learn.
 
