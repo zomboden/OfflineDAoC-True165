@@ -4,6 +4,9 @@ The newest version is first.
 
 ## 1.3 (coming next)
 
+- Companions shed the green stealth effect when they reveal themselves in combat.
+- Companion AI Options show the spell details for resistance debuffs, including Negate Hardiness, Negate Spirit, and Negate Dissipation.
+
 - The item's Craft button opens a manual combine for compatible backpack tinctures, including the Volatile Mending drop. The Enchant Helper also lists compatible looted tinctures. Tincture details explain what gear they fit and how they trigger. Repair and Salvage still use the original item actions.
 
 - Companions and world bots use learned de-mez spells even if they have no direct heal. Cure mesmerization, poison, and disease stay aimed at the affected ally in parties and raids, including at full health.

@@ -24,7 +24,10 @@ static func set_on(root: Node, on: bool) -> void:
 		n.name = NAME
 		root.add_child(n)
 	elif not on and cur:
+		# The effect can still process before queue_free takes effect. Detach it now.
+		cur.set_process(false)
 		cur.call("restore")
+		root.remove_child(cur)
 		cur.queue_free()
 
 
