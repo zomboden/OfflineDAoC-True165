@@ -23,8 +23,8 @@ func build() -> void:
 	closable = true
 	_vault_height = size.y
 	_title = UiArt.label("VAULT", 11, UiArt.GOLD_HI)
-	_title.position = Vector2(12, 2)
-	_title.size = Vector2(200, 14)
+	_title.position = Vector2(16, 2)
+	_title.size = Vector2(size.x - 32, 14)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_title)
 	for i in ROWS:
@@ -50,17 +50,6 @@ func build() -> void:
 	nxt.pressed.connect(func(): show_page(page + 1))
 	add_child(nxt)
 	_build_coins()
-	# the account vault keeper's two pages (its [first] / [second]): the bar buttons where the coin strip is
-	_acct = Control.new()
-	_acct.position = Vector2(4, 402)
-	_acct.size = Vector2(216, 22)
-	_acct.visible = false
-	add_child(_acct)
-	for k in 2:
-		var b := UiArt.button("First page" if k == 0 else "Second page", Vector2(104, 18), 9)
-		b.position = Vector2(2 + k * 110, 2)
-		b.pressed.connect(func(): Server.account_vault_show(k))
-		_acct.add_child(b)
 	Server.vault_coins_changed.connect(_set_account_coins)
 	PlayerData.inventory_changed.connect(refresh)
 	PlayerData.changed.connect(refresh)
@@ -88,7 +77,7 @@ var _coin_dialog: Control
 func _build_coins() -> void:
 	_coin_strip = Panel.new()
 	_coin_strip.add_theme_stylebox_override("panel", UiArt.granite_style())
-	_coin_strip.position = Vector2(4, 426)
+	_coin_strip.position = Vector2(4, _vault_height + 5)
 	_coin_strip.size = Vector2(216, 74)
 	_coin_strip.hide()
 	add_child(_coin_strip)
@@ -316,10 +305,6 @@ func _send_account_coins(deposit: bool, amount: int) -> void:
 		refresh()
 
 
-## Server item vaults share this window; only the account keeper offers server-backed coins.
-var _acct: Control
-
-
 func hide_window() -> void:
 	Server.account_vault_open = false
 	_coin_request = ""
@@ -341,8 +326,8 @@ func open_range(title: String, first: int, count: int) -> void:
 	_coin_pending = false
 	_account_balance = 0
 	_coin_strip.visible = _account_coins
-	_acct.visible = from_keeper
-	size.y = maxf(_vault_height, 502.0 if _account_coins else (424.0 if from_keeper else _vault_height))
+	# Keep the whole coin panel within the window's input bounds without stretching the vault art.
+	size.y = _coin_strip.position.y + _coin_strip.size.y + 2 if _account_coins else _vault_height
 	open_for(title)
 
 

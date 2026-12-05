@@ -724,7 +724,6 @@ func _on_world_inner(kind: String, d: Dictionary) -> void:
 				_exchange_text(String(d.get("text", "")))
 				if String(d.get("text", "")).contains("of your Account Vault"):
 					account_vault_at = Time.get_ticks_msec()          # (the keeper's greeting: page one comes next)
-					account_vault_page = 0
 			if not playing:
 				_backlog.append([kind, d])
 				return
@@ -1034,6 +1033,10 @@ func command(text: String) -> void:
 	text = text.strip_edges()
 	if text == "" or client == null:
 		return
+	# The keeper's dialogue still switches between its two separate banks.
+	# Keep the next packet associated with this vault even long after the greeting.
+	if account_vault_open and text.to_lower() in ["/whisper first", "/whisper second"]:
+		account_vault_at = Time.get_ticks_msec()
 	if text.begins_with("/"):
 		client.call("Command", "&" + text.substr(1))
 	else:
@@ -1887,10 +1890,9 @@ var exchange_broker_oid := 0             # the Realm Exchange broker you last ta
 var container_mode := ""                 # "account" while an account vault page is open, else the listing chest's
 var house_vault_at := 0                  # when you last right-clicked a house vault (ServerWorld): its window 4 is one
 # True 1.65 Mode account vault keepers (owner 2026-11-03, a QoL exception: Virsha / Janash / Giorny in the capitals,
-# AccountVaultKeeper.cs): their greeting ("... of your Account Vault.") or a page whisper comes just before the
-# HouseVault window (4) with the page's 100 slots (150-249); account_vault_page 0 = [first], 1 = [second]
+# AccountVaultKeeper.cs): their greeting identifies the HouseVault window (4) as an account vault.
+# Each keeper dialogue link opens its bank in the same 100 client slots (150-249).
 var account_vault_at := 0
-var account_vault_page := 0
 var account_vault_open := false          # its window is up (VaultWindow): moves in and out (slots 150+) are its own
 const ACCOUNT_VAULT_MS := 30000
 
@@ -1908,13 +1910,6 @@ func _accept_vault_coins(text: String) -> bool:
 
 func account_vault_recent() -> bool:
 	return account_vault_at > 0 and Time.get_ticks_msec() - account_vault_at < ACCOUNT_VAULT_MS
-
-
-## A page of the account vault: the keeper's [first] / [second] whispered (it answers with that page's window).
-func account_vault_show(page: int) -> void:
-	account_vault_page = clampi(page, 0, 1)
-	account_vault_at = Time.get_ticks_msec()
-	command("/whisper " + ("second" if account_vault_page == 1 else "first"))
 
 
 func on_inventory(d: Dictionary) -> void:
@@ -1973,7 +1968,7 @@ func _house_window_title() -> String:
 	var v: Node = viewer()
 	var n = v.get("_interact_npc") if v else null
 	if account_vault_recent():
-		return "ACCOUNT VAULT - %s PAGE" % ("SECOND" if account_vault_page == 1 else "FIRST")
+		return "ACCOUNT VAULT"
 	if world_mode != "1.65" and is_instance_valid(n) and n is Node and n.get("spawn") is Dictionary 			and String(n.spawn.get("name", "")).to_lower().contains("account"):
 		return "ACCOUNT VAULT"
 	return "HOUSE VAULT"

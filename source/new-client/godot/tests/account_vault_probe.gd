@@ -1,7 +1,7 @@
 extends Node
 ## Offline check (owner 2026-11-03: the account vault keepers, a True 1.65 QoL exception): the keeper's greeting and its
-## HouseVault window (4) with page one's items open the ACCOUNT VAULT window (vault.bmp) with its FIRST / SECOND page
-## buttons, even with the companion-gear filter active; a later move into slot 151 is kept. Shot of the window.
+## HouseVault window (4) opens the ACCOUNT VAULT window (vault.bmp) with the coin panel immediately below it,
+## even with the companion-gear filter active. Checks page numbering and a later item move. Shot of the window.
 ##   --skip-login --zone=N --world-mode=1.65 --probe=account_vault_probe --out=<dir>
 
 
@@ -30,7 +30,12 @@ func _ready() -> void:
 	Server.on_inventory({"window": 4, "weapon_slots": 0, "items": [_item(150, "Sword of Tests", 1), _item(152, "Shield of Tests", 59)]})
 	await get_tree().create_timer(0.5).timeout
 	var title: String = ui.vault._title.text
-	var buttons: bool = ui.vault._acct.visible
+	var title_centered: bool = is_equal_approx(ui.vault._title.get_rect().get_center().x, ui.vault.size.x / 2.0)
+	var coins_in_place: bool = ui.vault._coin_strip.visible and ui.vault._coin_strip.position.y > ui.vault._vault_height \
+			and ui.vault._coin_strip.get_rect().end.y <= ui.vault.size.y
+	ui.vault.show_page(4)
+	var last_page: bool = ui.vault._page_label.text == "PAGE 5 / 5" and ui.vault.slot_of(19) == 249
+	ui.vault.show_page(0)
 	var has150 := Server.inv.has(150)
 	Server.on_inventory({"window": 0, "weapon_slots": 0, "items": [_item(151, "Moved In", 2)]})   # a move from the backpack, later
 	var has151 := Server.inv.has(151)
@@ -41,9 +46,11 @@ func _ready() -> void:
 	var r: Rect2 = ui.vault.get_global_rect().grow_side(SIDE_BOTTOM, 40.0 * ui.vault.get_global_transform().get_scale().y)
 	get_viewport().get_texture().get_image().get_region(Rect2i(r)).save_png(out + "/account_vault.png")
 	Server.active = false
-	print("[acct] title '%s', page buttons %s, slot 150 %s, moved-in 151 %s" % [title, buttons, has150, has151])
+	print("[acct] title '%s', centered %s, coin panel %s, page 5 %s, slot 150 %s, moved-in 151 %s" % [
+		title, title_centered, coins_in_place, last_page, has150, has151])
 	ui.vault.hide_window()
 	print("[acct] closed: account_vault_open %s" % Server.account_vault_open)
-	print("[acct] RESULT ", "PASS" if title.begins_with("ACCOUNT VAULT") and buttons and has150 and has151 and not Server.account_vault_open else "FAIL")
+	print("[acct] RESULT ", "PASS" if title == "ACCOUNT VAULT" and title_centered and coins_in_place and
+			last_page and has150 and has151 and not Server.account_vault_open else "FAIL")
 	Server.playing = false
 	get_tree().quit()

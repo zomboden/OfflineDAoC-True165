@@ -4,6 +4,8 @@ The newest version is first.
 
 ## 1.3 (coming next)
 
+- The Account Vault has a centered title and a more compact coin panel. The page arrows and page count remain with the item list.
+
 - Midgard gamebots walk through the West Svealand border keep gate without stopping on their own side. Closed gates still block opposing realms.
 - Gamebots near the Albion and Hibernia Traveler's Inns look for a reachable service spot. Realm Exchange visits can retry a different interior spot so bots leave the broker clear for players.
 - Abermenai coordinates guard fights, Murdaigean and Abermenai use verified melee approaches to the gates, and Thidranki can carry on briefly after casualties when both gates are breached.
