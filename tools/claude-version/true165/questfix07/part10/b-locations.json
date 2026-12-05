@@ -7,84 +7,84 @@
    "kind": "update",
    "table": "Mob",
    "set": {
-    "X": 772696,
-    "Y": 750517,
-    "Z": 4554
+    "X": 751846,
+    "Y": 751480,
+    "Z": 4550
    },
    "where": {
     "Mob_ID": "4878bfb5-89bc-5547-a13f-572591f5897e"
    },
-   "why": "wildling scouts were a generated camp 3,500 west of Erekith and 5,300+ from every road; period: \"on the road west out of town, not far from town\", Zam bestiary \"NW of Erik are the scouts, loc = 51607, 13138\"; spread along the road west of Vasudheim (East Svealand 50000-51800, 12800-13300), ground height from the navmesh"
+   "why": "Place the six Wildling Scouts on the dry East Svealand peninsula off the road west of Vasudheim (owner-selected site; checked on the terrain and walking navmesh)."
   },
   {
    "finding": "P10-B1",
    "kind": "update",
    "table": "Mob",
    "set": {
-    "X": 772346,
-    "Y": 750658,
-    "Z": 4554
+    "X": 752021,
+    "Y": 751615,
+    "Z": 4566
    },
    "where": {
     "Mob_ID": "28775160-cd60-5c3d-8d1c-89c6c0955541"
    },
-   "why": "wildling scouts were a generated camp 3,500 west of Erekith and 5,300+ from every road; period: \"on the road west out of town, not far from town\", Zam bestiary \"NW of Erik are the scouts, loc = 51607, 13138\"; spread along the road west of Vasudheim (East Svealand 50000-51800, 12800-13300), ground height from the navmesh"
+   "why": "Place the six Wildling Scouts on the dry East Svealand peninsula off the road west of Vasudheim (owner-selected site; checked on the terrain and walking navmesh)."
   },
   {
    "finding": "P10-B1",
    "kind": "update",
    "table": "Mob",
    "set": {
-    "X": 771996,
-    "Y": 750362,
-    "Z": 4554
+    "X": 752171,
+    "Y": 751740,
+    "Z": 4546
    },
    "where": {
     "Mob_ID": "e7d2ca31-7cb8-55a6-9e0e-d3e3ae8ed8ce"
    },
-   "why": "wildling scouts were a generated camp 3,500 west of Erekith and 5,300+ from every road; period: \"on the road west out of town, not far from town\", Zam bestiary \"NW of Erik are the scouts, loc = 51607, 13138\"; spread along the road west of Vasudheim (East Svealand 50000-51800, 12800-13300), ground height from the navmesh"
+   "why": "Place the six Wildling Scouts on the dry East Svealand peninsula off the road west of Vasudheim (owner-selected site; checked on the terrain and walking navmesh)."
   },
   {
    "finding": "P10-B1",
    "kind": "update",
    "table": "Mob",
    "set": {
-    "X": 771646,
-    "Y": 750400,
-    "Z": 4554
+    "X": 751846,
+    "Y": 751880,
+    "Z": 4537
    },
    "where": {
     "Mob_ID": "0a809d85-6918-5a90-bf12-a1abf0fda9a5"
    },
-   "why": "wildling scouts were a generated camp 3,500 west of Erekith and 5,300+ from every road; period: \"on the road west out of town, not far from town\", Zam bestiary \"NW of Erik are the scouts, loc = 51607, 13138\"; spread along the road west of Vasudheim (East Svealand 50000-51800, 12800-13300), ground height from the navmesh"
+   "why": "Place the six Wildling Scouts on the dry East Svealand peninsula off the road west of Vasudheim (owner-selected site; checked on the terrain and walking navmesh)."
   },
   {
    "finding": "P10-B1",
    "kind": "update",
    "table": "Mob",
    "set": {
-    "X": 771296,
-    "Y": 750039,
-    "Z": 4554
+    "X": 752121,
+    "Y": 751930,
+    "Z": 4519
    },
    "where": {
     "Mob_ID": "d93a1b0f-b729-51b9-939d-6c3ded32718e"
    },
-   "why": "wildling scouts were a generated camp 3,500 west of Erekith and 5,300+ from every road; period: \"on the road west out of town, not far from town\", Zam bestiary \"NW of Erik are the scouts, loc = 51607, 13138\"; spread along the road west of Vasudheim (East Svealand 50000-51800, 12800-13300), ground height from the navmesh"
+   "why": "Place the six Wildling Scouts on the dry East Svealand peninsula off the road west of Vasudheim (owner-selected site; checked on the terrain and walking navmesh)."
   },
   {
    "finding": "P10-B1",
    "kind": "update",
    "table": "Mob",
    "set": {
-    "X": 770946,
-    "Y": 750085,
-    "Z": 4554
+    "X": 752446,
+    "Y": 752030,
+    "Z": 4548
    },
    "where": {
     "Mob_ID": "165a9b9b-6183-5681-8837-70dc37a017e6"
    },
-   "why": "wildling scouts were a generated camp 3,500 west of Erekith and 5,300+ from every road; period: \"on the road west out of town, not far from town\", Zam bestiary \"NW of Erik are the scouts, loc = 51607, 13138\"; spread along the road west of Vasudheim (East Svealand 50000-51800, 12800-13300), ground height from the navmesh"
+   "why": "Place the six Wildling Scouts on the dry East Svealand peninsula off the road west of Vasudheim (owner-selected site; checked on the terrain and walking navmesh)."
   },
   {
    "finding": "P10-B1",
@@ -99,11 +99,11 @@
    ],
    "value": {
     "Region": 100,
-    "X": 772346,
-    "Y": 750658,
-    "Z": 4554
+    "X": 752171,
+    "Y": 751740,
+    "Z": 4546
    },
-   "why": "marker moves with the wildling scouts to the road west of Vasudheim"
+   "why": "Move the Troubled Wild kill marker to the same peninsula as the scout spawns."
   },
   {
    "finding": "P10-B1",
@@ -118,11 +118,11 @@
    ],
    "value": {
     "Region": 100,
-    "X": 772346,
-    "Y": 750658,
-    "Z": 4554
+    "X": 752171,
+    "Y": 751740,
+    "Z": 4546
    },
-   "why": "marker moves with the wildling scouts to the road west of Vasudheim"
+   "why": "Move the Troubled Wild kill marker to the same peninsula as the scout spawns."
   },
   {
    "finding": "P10-B1",
@@ -137,11 +137,28 @@
    ],
    "value": {
     "Region": 100,
-    "X": 772346,
-    "Y": 750658,
-    "Z": 4554
+    "X": 752171,
+    "Y": 751740,
+    "Z": 4546
    },
-   "why": "marker moves with the wildling scouts to the road west of Vasudheim"
+   "why": "Move the Troubled Wild kill marker to the same peninsula as the scout spawns."
+  },
+  {
+   "finding": "P10-B1",
+   "kind": "quest",
+   "file": "classic-quest-guides.json",
+   "op": "set",
+   "path": [
+    "Guides",
+    "midgard|troubled wild",
+    "Lines"
+   ],
+   "value": [
+    "Erekith in Vasudheim pays 60 copper for 3 wildling ears. The wildlings are located on the road west out of town, not far from town.",
+    "In Offline DAoC, the scouts camp on the peninsula off that road, around 31275, 14460 in East Svealand."
+   ],
+   "source": "Allakhazam Troubled Wild, updated 2003-06-09 (Wayback 2004-10-13); the second line is the current Offline DAoC camp location.",
+   "why": "Keep the period guide and show the current scout camp location."
   },
   {
    "finding": "P10-B3",

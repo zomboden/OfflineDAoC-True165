@@ -20099,9 +20099,9 @@
     },
     "after": {
      "Region": 100,
-     "X": 772346,
-     "Y": 750658,
-     "Z": 4554
+     "X": 752171,
+     "Y": 751740,
+     "Z": 4546
     }
    },
    {
@@ -20121,9 +20121,9 @@
     },
     "after": {
      "Region": 100,
-     "X": 772346,
-     "Y": 750658,
-     "Z": 4554
+     "X": 752171,
+     "Y": 751740,
+     "Z": 4546
     }
    },
    {
@@ -20143,9 +20143,9 @@
     },
     "after": {
      "Region": 100,
-     "X": 772346,
-     "Y": 750658,
-     "Z": 4554
+     "X": 752171,
+     "Y": 751740,
+     "Z": 4546
     }
    },
    {
@@ -22934,6 +22934,21 @@
    }
   ],
   "server:classic-quest-guides.json": [
+   {
+    "op": "q_set",
+    "path": [
+     "Guides",
+     "midgard|troubled wild",
+     "Lines"
+    ],
+    "before": [
+     "Erekith in Vasudheim pays 60 copper for 3 wildling ears. The wildlings are located on the road west out of town, not far from town."
+    ],
+    "after": [
+     "Erekith in Vasudheim pays 60 copper for 3 wildling ears. The wildlings are located on the road west out of town, not far from town.",
+     "In Offline DAoC, the scouts camp on the peninsula off that road, around 31275, 14460 in East Svealand."
+    ]
+   },
    {
     "op": "q_set",
     "path": [

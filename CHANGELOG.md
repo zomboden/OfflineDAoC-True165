@@ -4,6 +4,8 @@ The newest version is first.
 
 ## 1.3 (coming next)
 
+- The six Wildling Scouts camp on the peninsula west of Vasudheim. Troubled Wild points to the new camp, which players and gamebots can reach on foot.
+
 - The Account Vault has a centered title and a more compact coin panel. The page arrows and page count remain with the item list.
 
 - Midgard gamebots walk through the West Svealand border keep gate without stopping on their own side. Closed gates still block opposing realms.
