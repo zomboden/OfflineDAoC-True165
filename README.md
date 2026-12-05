@@ -78,23 +78,30 @@ rules on top, and replaces content that freeshards added later with period data.
 
 ## Built from period data
 
-The private research archive holds **111,100 indexed records** from sources including Allakhazam, Camelot
-Warcry, Uthgard's 1.65 bestiary and CapnBry's radar data. These cover quests, items, loot, merchant stock
-and monster locations. CapnBry's radar data includes **176,970 live-server sightings**.
+The private research archive contains **138,142 web pages and captures**. The counts below exclude
+duplicate copies and count separately dated Wayback captures separately.
 
-The archive also includes **841,297 Freddyshouse posts** across **54,413 threads**, **three Prima guides**
-(*The Atlas*, *Revised & Expanded*, and *Shrouded Isles*), and **96 Kirstena map files**.
+| Web archive | Pages or captures |
+|---|---:|
+| Freddyshouse DAoC forums (841,297 posts across 54,413 threads) | 65,362 |
+| Allakhazam live site | 24,718 |
+| Allakhazam via the Wayback Machine | 17,840 |
+| Uthgard bestiary | 12,612 |
+| Camelot Warcry via the Wayback Machine | 11,622 |
+| CapnBry's DAoC radar archive | 5,988 |
+| **Total** | **138,142** |
 
-The client collection includes **12 archived installation discs** plus an installed **1.64 client**:
+The archive also preserves **seven client editions and install sets** from 2001 to 2004:
 
-| Date | Client or media |
+| Date | Client or install set |
 |---|---|
 | September 2001 | DAoC 1.04 retail (1 disc) |
 | November 2002 | Shrouded Isles retail (1 disc) |
 | April 2003 | DAoC 1.61 Gold Edition (2 discs) |
-| August 2003 | DAoC 1.64 trial client (installed reference copy) |
+| August 2003 | DAoC 1.64 Trial CD client (installed reference copy) |
 | October 2003 | Trials of Atlantis (2 discs) |
-| November 2004 | DAoC 1.72 with Shrouded Isles (2 discs) and Catacombs (4 discs) |
+| November 2004 | DAoC 1.72 with Shrouded Isles (2 discs) |
+| November 2004 | Catacombs (4 discs) |
 
 The original 1.64 client is the closest client reference for recipes, class and race tables, and pre-game
 screens. The 1.61 Gold Edition is a secondary reference. Later discs help identify when content changed.
