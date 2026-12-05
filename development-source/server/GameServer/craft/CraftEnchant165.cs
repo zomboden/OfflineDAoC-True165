@@ -104,7 +104,7 @@ namespace DOL.GS
         public EnchantState State = EnchantState.Idle;
         public EnchantReason Reason;
         public bool ItemDestroyed, GemsLost;
-        public bool Alchemy, AllowOvercharge;
+        public bool Alchemy, AllowOvercharge, ManualAlchemy;
         public int StepIndex, StepsTotal;
         public long Spent;
         public ushort RecipeId;
@@ -118,14 +118,45 @@ namespace DOL.GS
         public ushort Region;
         public int X, Y;
         public ECSGameTimer Timer;
+        // Each offer binds an exact backpack tincture to the gear it was shown for.
+        private sealed class TinctureOffers
+        {
+            public DbInventoryItem Gear;
+            public readonly Dictionary<uint, DbInventoryItem> Choices = new();
+        }
+
+        private readonly TinctureOffers _helperOffers = new(), _manualOffers = new();
+        private uint _nextOwnedTinctureToken;
+
+        public void ResetOwnedTinctureOffers(DbInventoryItem item, bool manual = false)
+        {
+            TinctureOffers offers = manual ? _manualOffers : _helperOffers;
+            offers.Gear = item;
+            offers.Choices.Clear();
+        }
+
+        public uint OfferOwnedTincture(DbInventoryItem tincture, bool manual = false)
+        {
+            if (++_nextOwnedTinctureToken == 0)
+                ++_nextOwnedTinctureToken;
+            (manual ? _manualOffers : _helperOffers).Choices.Add(_nextOwnedTinctureToken, tincture);
+            return _nextOwnedTinctureToken;
+        }
+
+        public bool TakeOwnedTincture(DbInventoryItem item, uint token, out DbInventoryItem tincture, bool manual = false)
+        {
+            tincture = null;
+            TinctureOffers offers = manual ? _manualOffers : _helperOffers;
+            return ReferenceEquals(item, offers.Gear) && offers.Choices.Remove(token, out tincture);
+        }
 
         public bool Running => State is EnchantState.Buying or EnchantState.Crafting or EnchantState.Combining;
 
-        public void Begin(bool alchemy, bool allowOvercharge, string itemName)
+        public void Begin(bool alchemy, bool allowOvercharge, string itemName, bool manual = false)
         {
             State = EnchantState.Buying; Reason = EnchantReason.None;
             ItemDestroyed = GemsLost = false;
-            Alchemy = alchemy; AllowOvercharge = allowOvercharge;
+            Alchemy = alchemy; AllowOvercharge = allowOvercharge; ManualAlchemy = manual;
             StepIndex = StepsTotal = 0; Spent = 0; RecipeId = 0; SecondsLeft = 0;
             ItemName = itemName ?? string.Empty;
             Item = null; Crafts = new(); NextCraft = 0; Ready = new();
@@ -165,7 +196,8 @@ namespace DOL.GS
     public static class CraftEnchant165
     {
         public const byte OpEnchantInfo = 43, OpEnchantStatus = 44;
-        public const byte KindHeader = 0, KindGems = 1, KindTinctures = 2, KindStrings = 3, KindImbueRules = 4, KindEnd = 0xFF;
+        public const byte KindHeader = 0, KindGems = 1, KindTinctures = 2, KindStrings = 3, KindImbueRules = 4,
+            KindOwnedTincture = 5, KindManualHeader = 6, KindEnd = 0xFF;
         /// <summary>Rows per op 43 row packet (2 + 5 x 20 = 102 bytes).</summary>
         public const int RowsPerPacket = 5;
         /// <summary>Payload bytes we fill at most (the packet carries 123 from body [4]).</summary>
@@ -274,7 +306,8 @@ namespace DOL.GS
             return (sum, biggest);
         }
 
-        public static bool HasProcOrCharge(DbInventoryItem item) => item.ProcSpellID != 0 || item.SpellID != 0;
+        public static bool HasProcOrCharge(DbInventoryItem item) =>
+            item.ProcSpellID != 0 || item.SpellID != 0 || item.ProcSpellID1 != 0 || item.SpellID1 != 0;
 
         /// <summary>AdvancedCraftingSkill.IsAllowedToCombine's tincture rule: Type_Damage 0 = armour (shields and
         /// instruments too), 1 = weapons (shields count as weapons); instruments take only Type_Damage 0.</summary>
@@ -323,6 +356,18 @@ namespace DOL.GS
                 return item.Type_Damage == product.Type_Damage && item.ProcSpellID == product.ProcSpellID && item.SpellID == product.SpellID &&
                     item.ProcChance == product.ProcChance && item.LevelRequirement == product.LevelRequirement;
             return false;
+        }
+
+        public static EnchantTinctureChoice OwnedTinctureChoice(DbInventoryItem tincture)
+        {
+            if (tincture == null || tincture.Object_Type != (int)eObjectType.AlchemyTincture || tincture.Count < 1)
+                return null;
+            return new EnchantTinctureChoice
+            {
+                Name = tincture.Name, TypeDamage = tincture.Type_Damage, ProcSpellID = tincture.ProcSpellID,
+                SpellID = tincture.SpellID, ProcChance = tincture.ProcChance, LevelRequirement = tincture.LevelRequirement,
+                Owned = tincture.Count,
+            };
         }
 
         #endregion
@@ -580,17 +625,19 @@ namespace DOL.GS
 
         #region Commands
 
-        public static void SendInfo(GamePlayer player, int slot)
+        public static void SendInfo(GamePlayer player, int slot, bool manual = false)
         {
             List<byte[]> payloads;
             try
             {
-                payloads = InfoPayloads(player, slot);
+                EnchantRun run = Runs.GetOrAdd(player, _ => new EnchantRun());
+                lock (run.Sync)
+                    payloads = InfoPayloads(player, slot, run, manual);
             }
             catch (Exception ex)
             {
                 log.Error("CraftEnchant165: info failed", ex);
-                payloads = new List<byte[]> { BuildHeader(HeaderOf(null, slot, 0, 0)), BuildEnd() };
+                payloads = new List<byte[]> { BuildHeader(HeaderOf(null, slot, 0, 0), manual), BuildEnd() };
             }
             foreach (byte[] p in payloads)
                 Hire165.Send(player, OpEnchantInfo, p);
@@ -601,6 +648,9 @@ namespace DOL.GS
 
         public static void StartAlchemy(GamePlayer player, int slot, ushort tinctureRecipeId) =>
             Start(player, slot, true, new List<ushort> { tinctureRecipeId }, false);
+
+        public static void StartOwnedAlchemy(GamePlayer player, int slot, uint token, bool manual = false) =>
+            Start(player, slot, true, null, false, token, manual);
 
         public static void Stop(GamePlayer player, EnchantReason reason, string why)
         {
@@ -633,26 +683,36 @@ namespace DOL.GS
 
         #region The run
 
-        private static void Start(GamePlayer player, int slot, bool alchemy, List<ushort> ids, bool allowOvercharge)
+        private static void Start(GamePlayer player, int slot, bool alchemy, List<ushort> ids, bool allowOvercharge,
+            uint ownedToken = 0, bool manual = false)
         {
             EnchantRun run = Runs.GetOrAdd(player, _ => new EnchantRun());
             lock (run.Sync)
             {
                 if (run.Running)
                 {
-                    Chat(player, "The enchant helper is already running. Use stop first.");
-                    SendStatus(player, run);
+                    Chat(player, "An enchant is already running. Finish or stop it first.");
+                    SendStatus(player, manual
+                        ? new EnchantRun { ManualAlchemy = true, State = EnchantState.Stopped, Reason = EnchantReason.Other }
+                        : run);
                     return;
                 }
                 DbInventoryItem item = BackpackItem(player, slot);
-                run.Begin(alchemy, allowOvercharge, item?.Name);
+                run.Begin(alchemy, allowOvercharge, item?.Name, manual);
                 run.Item = item;
                 run.Region = player.CurrentRegionID;
                 run.X = player.X;
                 run.Y = player.Y;
                 try
                 {
-                    Prepare(player, run, ids);
+                    if (ownedToken == 0)
+                        Prepare(player, run, ids, 0);
+                    else
+                    {
+                        // The inventory item check and immediate combine are one operation.
+                        lock (player.Inventory.Lock)
+                            Prepare(player, run, ids, ownedToken);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -663,14 +723,14 @@ namespace DOL.GS
         }
 
         // checks, picks owned gems, buys the materials, then starts the first craft (caller holds run.Sync)
-        private static void Prepare(GamePlayer player, EnchantRun run, List<ushort> ids)
+        private static void Prepare(GamePlayer player, EnchantRun run, List<ushort> ids, uint ownedToken)
         {
             if (CraftAssist165.IsRunning(player))
             {
                 End(player, run, EnchantReason.Other, "stop the crafting assistant first.");
                 return;
             }
-            if (player.IsCrafting)
+            if (player.IsCrafting || (ownedToken != 0 && player.IsSalvagingOrRepairing))
             {
                 End(player, run, EnchantReason.Other, "finish or stop your current craft first.");
                 return;
@@ -689,7 +749,24 @@ namespace DOL.GS
             var crafts = new List<EnchantCraft>();
             EnchantPlan plan;
             string what;
-            if (run.Alchemy)
+            if (ownedToken != 0)
+            {
+                if (!run.TakeOwnedTincture(item, ownedToken, out DbInventoryItem tincture, run.ManualAlchemy) || !InBackpack(player, tincture))
+                {
+                    End(player, run, EnchantReason.ItemGone, "that tincture or gear changed. Select it again.");
+                    return;
+                }
+                EnchantTinctureChoice choice = OwnedTinctureChoice(tincture);
+                plan = PlanAlchemy(item, choice, player.GetCraftingSkillValue(eCraftingSkill.Alchemy));
+                if (!plan.Ok)
+                {
+                    End(player, run, plan.Reason, plan.Why);
+                    return;
+                }
+                ready.Add(tincture);
+                what = $"the {tincture.Name} on the {item.Name}";
+            }
+            else if (run.Alchemy)
             {
                 RecipeEntry entry = FindRecipe(player, eCraftingSkill.Alchemy, ids[0], eObjectType.AlchemyTincture);
                 if (entry == null)
@@ -763,7 +840,8 @@ namespace DOL.GS
             run.Crafts = crafts;
             run.StepsTotal = crafts.Count + 1;
             run.UpdateSecondsLeft();
-            Chat(player, $"Enchant helper: {what}. {ready.Count} from your backpack, {crafts.Count} to craft.");
+            if (!run.ManualAlchemy)
+                Chat(player, $"Enchant helper: {what}. {ready.Count} from your backpack, {crafts.Count} to craft.");
             SendStatus(player, run);
 
             if (crafts.Count > 0)
@@ -1019,9 +1097,9 @@ namespace DOL.GS
                 player.craftComponent.StopCraft();
 
             if (reason == EnchantReason.Done)
-                Chat(player, $"Enchant helper: the {run.ItemName} is enchanted.");
+                Chat(player, $"{(run.ManualAlchemy ? "Craft" : "Enchant helper")}: the {run.ItemName} is enchanted.");
             else
-                Chat(player, $"Enchant helper stopped: {why ?? ReasonText(reason)}");
+                Chat(player, $"{(run.ManualAlchemy ? "Craft" : "Enchant helper")} stopped: {why ?? ReasonText(reason)}");
             if (run.Spent > 0)
                 Chat(player, $"Enchant helper: spent {CraftAssist165.MoneyText(run.Spent)} on materials.");
             SendStatus(player, run);
@@ -1104,13 +1182,21 @@ namespace DOL.GS
             return n;
         }
 
-        private static List<byte[]> InfoPayloads(GamePlayer player, int slot)
+        private static List<byte[]> InfoPayloads(GamePlayer player, int slot, EnchantRun run, bool manual)
         {
             DbInventoryItem item = BackpackItem(player, slot);
-            int spell = player.GetCraftingSkillValue(eCraftingSkill.SpellCrafting);
+            run.ResetOwnedTinctureOffers(item, manual);
+            int spell = manual ? 0 : player.GetCraftingSkillValue(eCraftingSkill.SpellCrafting);
             int alch = player.GetCraftingSkillValue(eCraftingSkill.Alchemy);
             EnchantHeader h = HeaderOf(item, slot, spell, alch);
-            var list = new List<byte[]> { BuildHeader(h) };
+            var list = new List<byte[]> { BuildHeader(h, manual) };
+            if (manual)
+            {
+                if (h.CanAlchemy)
+                    list.AddRange(OwnedTinctureRows(item, BackpackTinctures(player), run, true));
+                list.Add(BuildEnd());
+                return list;
+            }
             if (item != null && h.Reason != EnchantBlock.NotAllowed)
             {
                 list.Add(BuildImbueRules(item, spell, CraftedQualityFloor));
@@ -1119,7 +1205,11 @@ namespace DOL.GS
                 if (h.CanSpell)
                     list.AddRange(BuildGemRows(GemRows(player, item, spell, have, names)));
                 if (h.CanAlchemy)
-                    list.AddRange(BuildTinctureRows(TinctureRows(player, item, alch, have, names)));
+                {
+                    var recipes = TinctureRows(player, item, alch, have, names, run, out var owned);
+                    list.AddRange(owned);
+                    list.AddRange(BuildTinctureRows(recipes));
+                }
                 list.AddRange(BuildStrings(names));
             }
             list.Add(BuildEnd());
@@ -1163,16 +1253,14 @@ namespace DOL.GS
         }
 
         // the tinctures of the realm that fit the item, one per product
-        private static List<EnchantTinctureRow> TinctureRows(GamePlayer player, DbInventoryItem item, int alch, Dictionary<string, int> have, List<(ushort, string)> names)
+        private static List<EnchantTinctureRow> TinctureRows(GamePlayer player, DbInventoryItem item, int alch,
+            Dictionary<string, int> have, List<(ushort, string)> names, EnchantRun run, out List<byte[]> ownedOptions)
         {
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var rows = new List<EnchantTinctureRow>();
             int charges = Alchemy.MaxChargesForQuality(item.Quality);
-            var backpack = new List<DbInventoryItem>();
-            lock (player.Inventory.Lock)
-                foreach (DbInventoryItem it in player.Inventory.GetItemRange(eInventorySlot.FirstBackpack, eInventorySlot.LastBackpack))
-                    if (it != null && it.Object_Type == (int)eObjectType.AlchemyTincture && it.Count > 0)
-                        backpack.Add(it);
+            var backpack = BackpackTinctures(player);
+            var recipeMatches = new HashSet<DbInventoryItem>(ReferenceEqualityComparer.Instance);
 
             foreach (CraftAssist165Economics.RecipeInfo info in CraftAssist165Economics.RecipesOf(eCraftingSkill.Alchemy, player.Realm))
             {
@@ -1182,7 +1270,14 @@ namespace DOL.GS
                 TinctureKind kind = KindOf(p.Type_Damage, p.ProcSpellID, p.SpellID);
                 if (kind == TinctureKind.None || !TinctureFits(item.Object_Type, p.Type_Damage) || !seen.Add(p.Id_nb))
                     continue;
-                int owned = backpack.Where(it => SameEnchantItem(it, p)).Sum(it => it.Count);
+                int owned = 0;
+                foreach (DbInventoryItem tincture in backpack)
+                {
+                    if (!SameEnchantItem(tincture, p))
+                        continue;
+                    owned += tincture.Count;
+                    recipeMatches.Add(tincture);
+                }
                 List<Ingredient> ingredients = info.Recipe.Ingredients;
                 bool canCraft = CanMake(alch, info.Level) && MaterialsObtainable(have, ingredients);
                 int spellId = kind == TinctureKind.Charges ? p.SpellID : p.ProcSpellID;
@@ -1191,6 +1286,39 @@ namespace DOL.GS
                     kind == TinctureKind.Charges ? 0 : p.ProcChance));
                 string desc = SpellText(spellId, kind);
                 names.Add((info.Id, string.IsNullOrEmpty(desc) ? p.Name : $"{p.Name}|{desc}"));
+            }
+            ownedOptions = OwnedTinctureRows(item, backpack.Where(tincture => !recipeMatches.Contains(tincture)), run, false);
+            return rows;
+        }
+
+        private static List<DbInventoryItem> BackpackTinctures(GamePlayer player)
+        {
+            var tinctures = new List<DbInventoryItem>();
+            lock (player.Inventory.Lock)
+                foreach (DbInventoryItem item in player.Inventory.GetItemRange(eInventorySlot.FirstBackpack, eInventorySlot.LastBackpack))
+                    if (item != null && item.Object_Type == (int)eObjectType.AlchemyTincture && item.Count > 0)
+                        tinctures.Add(item);
+            return tinctures;
+        }
+
+        private static List<byte[]> OwnedTinctureRows(DbInventoryItem item, IEnumerable<DbInventoryItem> tinctures,
+            EnchantRun run, bool manual)
+        {
+            var rows = new List<byte[]>();
+            int charges = Alchemy.MaxChargesForQuality(item.Quality);
+            foreach (DbInventoryItem tincture in tinctures)
+            {
+                if (!TinctureFits(item.Object_Type, tincture.Type_Damage))
+                    continue;
+                EnchantTinctureChoice choice = OwnedTinctureChoice(tincture);
+                if (choice == null)
+                    continue;
+                TinctureKind kind = KindOf(choice.TypeDamage, choice.ProcSpellID, choice.SpellID);
+                if (kind == TinctureKind.None)
+                    continue;
+                uint token = run.OfferOwnedTincture(tincture, manual);
+                int spellId = kind == TinctureKind.Charges ? choice.SpellID : choice.ProcSpellID;
+                rows.Add(BuildOwnedTincture(token, choice, charges, SpellText(spellId, kind)));
             }
             return rows;
         }
@@ -1233,11 +1361,11 @@ namespace DOL.GS
         public static void SendStatus(GamePlayer player, EnchantRun run) => Hire165.Send(player, OpEnchantStatus, BuildStatus(run));
 
         /// <summary>Op 43 kind 0: the item's header. Index 0 here is body [4].</summary>
-        public static byte[] BuildHeader(EnchantHeader h)
+        public static byte[] BuildHeader(EnchantHeader h, bool manual = false)
         {
             byte[] name = NameBytes(h.Name);
             byte[] p = new byte[19 + name.Length + 1];
-            p[0] = KindHeader;
+            p[0] = manual ? KindManualHeader : KindHeader;
             p[1] = (byte)Math.Clamp(h.Slot, 0, 255);
             p[2] = (byte)Math.Clamp(h.Level, 0, 255);
             p[3] = (byte)Math.Clamp(h.Quality, 0, 255);
@@ -1340,6 +1468,24 @@ namespace DOL.GS
             return list;
         }
 
+        /// <summary>Op 43 kind 5 represents a backpack item. The token is scoped to the latest list for this gear.</summary>
+        public static byte[] BuildOwnedTincture(uint token, EnchantTinctureChoice choice, int charges, string description)
+        {
+            TinctureKind kind = KindOf(choice.TypeDamage, choice.ProcSpellID, choice.SpellID);
+            string name = (choice.Name ?? string.Empty).Replace('|', ' ');
+            byte[] text = NameBytes(string.IsNullOrEmpty(description) ? name : $"{name}|{description}");
+            byte[] payload = new byte[11 + text.Length];
+            payload[0] = KindOwnedTincture;
+            PutU32(payload, 1, token);
+            payload[5] = (byte)kind;
+            payload[6] = (byte)(kind == TinctureKind.Charges ? Math.Clamp(charges, 0, 255) : 0);
+            payload[7] = (byte)Math.Clamp(choice.LevelRequirement, 0, 255);
+            payload[8] = (byte)Math.Clamp(choice.Owned, 0, 255);
+            payload[9] = (byte)(kind == TinctureKind.Charges ? 0 : Math.Clamp(choice.ProcChance, 0, 255));
+            text.CopyTo(payload, 10);
+            return payload;
+        }
+
         /// <summary>Op 43 kind 3 packets: recipe id u16 + zero-ended "name" or "name|spell description".</summary>
         public static List<byte[]> BuildStrings(IReadOnlyList<(ushort Id, string Text)> entries)
         {
@@ -1386,7 +1532,7 @@ namespace DOL.GS
             p[2] = (byte)(run.ItemDestroyed ? 1 : 0);
             p[3] = (byte)Math.Clamp(run.StepIndex, 0, 255);
             p[4] = (byte)Math.Clamp(run.StepsTotal, 0, 255);
-            p[5] = (byte)(run.GemsLost ? 1 : 0);      // spec pad: 1 = the overcharge exploded and the gems are lost
+            p[5] = (byte)((run.GemsLost ? 1 : 0) | (run.ManualAlchemy ? 2 : 0));
             PutU32(p, 6, run.Spent);
             PutU16(p, 10, run.RecipeId);
             PutU32(p, 12, (long)Math.Round(Math.Max(0, run.SecondsLeft)));

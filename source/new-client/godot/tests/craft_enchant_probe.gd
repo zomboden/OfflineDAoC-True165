@@ -23,6 +23,9 @@ class FakeClient extends Node:
 	func Craft(_id: int) -> void:
 		pass
 
+	func Detail(action: int, slot: int) -> void:
+		sent.append([action, slot])
+
 
 class FakeWindow extends Control:
 	var trade := 13
@@ -341,6 +344,26 @@ func _ready() -> void:
 	_check("F op 44", live and stop_sent == ["&craftassist enchantstop"] and dead, "stop %s, after %s" % [stop_sent, fc.sent])
 	fc.sent.clear()
 
+	# A dropped tincture has its own token and never starts a recipe.
+	var owned := _body(43)
+	owned[4] = 5
+	owned.encode_u32(5, 70000)
+	owned[9] = 1
+	owned[11] = 48
+	owned[12] = 2
+	owned[13] = 10
+	_put_str(owned, 14, "Volatile Mending Tincture|Heal 80 on hit")
+	net.handle(_header(40, 0, 0, 1, 0, 600))
+	net.handle(owned)
+	net.handle(_end())
+	p.tincture = -70001
+	p.refresh()
+	var owned_ok: bool = p._tlist.get_item_text(0).contains("VOLATILE MENDING TINCTURE") \
+			and p._tlist.get_item_text(0).contains("IN BACKPACK") and p.why_not().is_empty()
+	p.enchant()
+	_check("E owned tincture", owned_ok and fc.sent == ["&craftassist enchant 40 owned 70000"], str(fc.sent))
+	fc.sent.clear()
+
 	# G: no skill
 	Server.craft_skills = {}
 	net.handle(_header(40, 4, 0, 0, 0, 0))
@@ -378,6 +401,35 @@ func _ready() -> void:
 	_check("I craft window ENCHANT page", page_on and swapped and back, "on %s, swapped %s, back %s" % [page_on, swapped, back])
 	cw.queue_free()
 
+	# The real item details actions still dispatch repair and salvage for the selected backpack slot.
+	fc.sent.clear()
+	v.ui.show_item_buttons(40)
+	var buttons: Array = v.ui._info_buttons
+	var fits: bool = buttons.size() == 3 and buttons[0].text == "REPAIR" and buttons[1].text == "CRAFT" \
+			and buttons[2].text == "SALVAGE" and buttons[2].offset_right <= GameUI.INFO_W - 8
+	buttons[0].pressed.emit()
+	buttons[2].pressed.emit()
+	_check("J item actions", fits and fc.sent == [[100, 40], [102, 40]], str(fc.sent))
+	fc.sent.clear()
+	buttons[1].pressed.emit()
+	var manual = v.ui._self_craft
+	_check("J Craft opens with helper absent", v.ui.craft == null and manual.slot == 40
+			and fc.sent == ["&selfcraft 40"], str(fc.sent))
+	fc.sent.clear()
+	var manual_header := _header(40, 0, 0, 1, 0, 600)
+	manual_header[4] = 6
+	net.handle(manual_header)
+	net.handle(owned)
+	net.handle(_end())
+	manual._list.select(0)
+	manual._apply.pressed.emit()
+	_check("J manual tincture", manual._list.get_item_text(0).contains("Heal 80 on hit")
+			and fc.sent == ["&selfcraft 40 70000"], str(fc.sent))
+	net.handle(_status(4, 1, 0, 1, 1, 0, 0, 0, 2))
+	_check("J manual result", manual._result.text == "Tincture applied." and Net.enchant_status.state == 5)
+	v.ui.show_item_buttons(41)
+	_check("J non-gear keeps native actions", not buttons[1].visible and buttons[0].visible and buttons[2].visible)
+
 	w.queue_free()
 	Net.enchant_info = {}
 	Net.enchant_status = {}
@@ -385,4 +437,4 @@ func _ready() -> void:
 	Server.craft_skills = old_skills
 	Server.inv = old_inv
 	print("[enchant] %s" % ("PASS" if ok else "FAIL"))
-	get_tree().quit()
+	get_tree().quit(0 if ok else 1)

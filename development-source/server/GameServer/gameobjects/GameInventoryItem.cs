@@ -586,6 +586,10 @@ namespace DOL.GS
                 }
 
 
+                if (Object_Type == (int)eObjectType.AlchemyTincture &&
+                    ItemTooltip165.TinctureUseLine(Type_Damage, ProcSpellID, SpellID) is string tinctureUse)
+                    output.Add(tinctureUse);
+
                 #region Proc1
                 if (ProcSpellID != 0)
                 {

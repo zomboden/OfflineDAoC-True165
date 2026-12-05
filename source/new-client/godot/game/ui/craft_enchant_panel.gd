@@ -49,9 +49,8 @@ const OC_START := [0, 10, 20, 30, 50, 70]
 const QUAL_OC := [0, 0, 6, 8, 10, 18, 26]
 const ORANGE := Color(1.0, 0.65, 0.25)
 const KIND_TEXT := {1: "WEAPON PROC", 2: "ARMOUR PROC", 3: "CHARGES"}
-const NOTE := "Nothing is free: every gem and tincture is crafted with your own skill at the normal craft time, and " \
-		+ "its missing materials are bought at merchant prices with your gold. Gems and tinctures already in your " \
-		+ "backpack are used first. Moving, fighting or logging out stops it (what was made is kept)."
+const NOTE := "Use gems and tinctures from your backpack, or craft them at the normal time and merchant cost. " \
+		+ "Moving, fighting or logging out interrupts the work."
 # what a failed overcharge does in this server (SpellCrafting.ApplySpellcraftGems): the success roll fails and then the
 # preserve roll fails -> the gems explode (lost) and you die; the item itself is kept. Preserve roll made: nothing lost.
 const OC_WARN := "If it fails, the gems can explode: they are lost and you die - the item is kept."
@@ -65,7 +64,7 @@ var tab := 0                                         # 0 SPELLCRAFT, 1 ALCHEMY
 var picks: Array = []                                # one per free bonus slot: {bonus: ChoiceButton, tier: ChoiceButton}
 var bonus_types: Array = []                          # the bonus drop-downs' types (after "NONE")
 var tinctures: Array = []                            # the tincture list's rows (enchant_info tinctures that fit)
-var tincture := -1                                   # the chosen tincture recipe id
+var tincture := -1                                   # recipe id or owned tincture row key
 var asking := false                                  # enchantinfo sent, its answer not in yet
 var inner := 300.0
 var _skills: Label
@@ -296,8 +295,7 @@ static func candidates() -> Array:
 		var it := ItemDb.item("srv:%d" % s)
 		if it.is_empty():
 			continue
-		var ot := int(it.get("object_type", 0))
-		if not ((ot >= 1 and ot <= 38) or ot == 42 or ot == 45):
+		if not ItemDb.can_enchant_type(int(it.get("object_type", 0))):
 			continue
 		out.append({"slot": s, "name": String(it.get("name", "item")), "level": int(it.get("level", 0)),
 				"quality": int(it.get("quality", 0)), "icon": int(it.get("icon", -1))})
@@ -690,7 +688,11 @@ func enchant() -> void:
 			ids.append(int(g.id))
 		Net.enchant(slot, "spell", ids, _over.button_pressed)
 	else:
-		Net.enchant(slot, "alch", [tincture])
+		var selected := _tincture_row(tincture)
+		if selected.has("token"):
+			Net.enchant_owned(slot, int(selected.token))
+		else:
+			Net.enchant(slot, "alch", [tincture])
 
 
 func stop() -> void:
@@ -889,10 +891,13 @@ func _show_tinctures() -> void:
 			txt += "  %d%% CHANCE" % int(t.proc_chance)
 		if int(t.level_req) > 0:
 			txt += "  (USE LEVEL %d)" % int(t.level_req)
-		txt += "  ALCHEMY %d" % int(t.req)
-		if int(t.owned) > 0:
+		if t.has("token"):
+			txt += "  IN BACKPACK"
+		else:
+			txt += "  ALCHEMY %d" % int(t.req)
+		if int(t.owned) > 1 or (int(t.owned) == 1 and not t.has("token")):
 			txt += "  HAVE %d" % int(t.owned)
-		elif not bool(t.can):
+		elif not t.has("token") and not bool(t.can):
 			txt += "  CAN'T MAKE"
 		_tlist.add_item(txt)
 		var i := _tlist.item_count - 1

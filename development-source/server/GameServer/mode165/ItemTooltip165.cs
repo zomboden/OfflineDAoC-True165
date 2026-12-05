@@ -80,6 +80,20 @@ namespace DOL.GS
                 lines.Add($"Weapon Use: {weaponUse}");
         }
 
+        public static string TinctureUseLine(int typeDamage, int procSpellId, int spellId)
+        {
+            if (typeDamage is not (0 or 1))
+                return null;
+            return CraftEnchant165.KindOf(typeDamage, procSpellId, spellId) switch
+            {
+                TinctureKind.WeaponProc => "Weapon tincture: triggers when the weapon strikes an enemy.",
+                TinctureKind.ArmourProc => "Reactive tincture: triggers when the infused armor is struck.",
+                TinctureKind.Charges when typeDamage == 1 => "Weapon tincture: grants charges you activate on the imbued item.",
+                TinctureKind.Charges => "Charge tincture: apply it to compatible crafted gear and activate the imbued item.",
+                _ => null,
+            };
+        }
+
         private static string _disabledSource;
         private static HashSet<int> _disabled = [];
 

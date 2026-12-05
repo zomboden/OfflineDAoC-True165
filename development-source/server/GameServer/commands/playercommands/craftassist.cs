@@ -123,6 +123,14 @@ namespace DOL.GS.Commands
                     }
                     CraftEnchant165.StartAlchemy(player, slot, tincture[0]);
                     return;
+                case "owned":
+                    if (!uint.TryParse(args[4], out uint token) || token == 0)
+                    {
+                        DisplayMessage(client, use);
+                        return;
+                    }
+                    CraftEnchant165.StartOwnedAlchemy(player, slot, token);
+                    return;
                 default:
                     DisplayMessage(client, use);
                     return;

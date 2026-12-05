@@ -1473,6 +1473,10 @@ namespace DOL.GS.PacketHandler.Client.v168
 				}
 
 
+				if (item.Object_Type == (int)eObjectType.AlchemyTincture &&
+					ItemTooltip165.TinctureUseLine(item.Type_Damage, item.ProcSpellID, item.SpellID) is string tinctureUse)
+					output.Add(tinctureUse);
+
 				#region Proc1
 				if (item.ProcSpellID != 0)
 				{

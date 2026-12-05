@@ -30,6 +30,62 @@ namespace DOL.UnitTests
 
         private static DbItemTemplate Material(string id, long price, int pack = 1) => new() { Id_nb = id, Name = id, Price = price, PackSize = pack };
 
+        [Test]
+        public void LootedMendingTinctureUsesTheBackpackItemWithoutARecipeOrCost()
+        {
+            var tincture = new DbInventoryItem { Name = "Volatile Mending Tincture",
+                Object_Type = (int)eObjectType.AlchemyTincture, Type_Damage = 1, ProcSpellID = 31157,
+                ProcChance = 10, LevelRequirement = 48, Count = 2 };
+            var choice = CraftEnchant165.OwnedTinctureChoice(tincture);
+            var weapon = Item((int)eObjectType.Axe);
+            EnchantPlan plan = CraftEnchant165.PlanAlchemy(weapon, choice, 600);
+            byte[] row = CraftEnchant165.BuildOwnedTincture(70000, choice, 10, "Heal 80 on hit");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(plan.Ok, Is.True);
+                Assert.That(plan.Owned, Is.EqualTo(new[] { 0 }));
+                Assert.That(plan.Crafted, Is.Empty);
+                Assert.That(plan.MaterialCost, Is.Zero);
+                Assert.That(CraftEnchant165.PlanAlchemy(Item(), choice, 600).Ok, Is.False);
+                Assert.That(CraftEnchant165.PlanAlchemy(weapon, choice, 0).Ok, Is.False);
+                weapon.ProcSpellID1 = 31158;
+                Assert.That(CraftEnchant165.PlanAlchemy(weapon, choice, 600).Ok, Is.False);
+                Assert.That(row[0], Is.EqualTo(CraftEnchant165.KindOwnedTincture));
+                Assert.That(U32(row, 5), Is.EqualTo(70000u));
+                Assert.That(row[5..10], Is.EqualTo(new byte[] { 1, 0, 48, 2, 10 }));
+                Assert.That(Encoding.UTF8.GetString(row[10..^1]), Is.EqualTo("Volatile Mending Tincture|Heal 80 on hit"));
+            });
+        }
+
+        [Test]
+        public void OwnedTinctureOfferIsBoundToItsGearAndCanOnlyBeUsedOnce()
+        {
+            var run = new EnchantRun();
+            var weapon = Item((int)eObjectType.Axe);
+            var replacement = Item((int)eObjectType.Axe);
+            var tincture = new DbInventoryItem();
+            run.ResetOwnedTinctureOffers(weapon);
+            uint token = run.OfferOwnedTincture(tincture);
+            Assert.That(run.TakeOwnedTincture(replacement, token, out _), Is.False);
+            Assert.That(run.TakeOwnedTincture(weapon, token, out var selected), Is.True);
+            Assert.That(selected, Is.SameAs(tincture));
+            Assert.That(run.TakeOwnedTincture(weapon, token, out _), Is.False);
+            uint old = run.OfferOwnedTincture(tincture);
+            run.ResetOwnedTinctureOffers(weapon, manual: true);
+            uint manual = run.OfferOwnedTincture(tincture, manual: true);
+            run.ResetOwnedTinctureOffers(replacement);
+            Assert.That(run.TakeOwnedTincture(weapon, manual, out _), Is.False);
+            Assert.That(run.TakeOwnedTincture(weapon, manual, out _, manual: true), Is.True);
+            Assert.That(run.TakeOwnedTincture(replacement, old, out _), Is.False);
+        }
+
+        [TestCase(1, 31157, 0, "when the weapon strikes")]
+        [TestCase(0, 31157, 0, "armor is struck")]
+        [TestCase(0, 0, 31157, "activate the imbued item")]
+        public void LooseTinctureDetailsExplainTheTrigger(int type, int proc, int charge, string text) =>
+            Assert.That(ItemTooltip165.TinctureUseLine(type, proc, charge), Does.Contain(text));
+
         // ---- the real formulas
 
         [TestCase((int)eProperty.Strength, 1, 1)]

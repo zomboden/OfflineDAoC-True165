@@ -74,3 +74,18 @@ Agreed between the client and server chats.
 - Quest givers, the whole realm: map markers (the relic-marker packet) with ids 0xFFFC0001..0xFFFCFFFF, one per NPC
   showing the player "quest available"; sent at login, changes every 30 s. The client draws them as the gold "!" on
   every zone map (turn-ins 0xFFFD...., objectives 0xFFFE.... as before).
+
+## Enchant Helper inventory tinctures (op 43)
+
+Kind 5 adds a ready-to-use backpack tincture to the selected gear's options. In the H body, byte 4 is 5,
+bytes 5-8 are the unsigned little-endian offer token, 9 is the tincture kind (1 weapon proc, 2 armor proc,
+3 charges), 10 is the number of charges, 11 is the use level, 12 is the stack count, 13 is the base proc
+chance, and 14 onward is the zero-ended UTF-8 name, optionally followed by a pipe and an effect summary.
+
+The client sends `&craftassist enchant <backpack gear slot> owned <token>`. The server binds the offer
+to the two inventory objects, retires it on selection, and checks compatibility and inventory again
+before the combine. The recipe-based alchemy and spellcraft requests keep their existing format.
+
+The independent `/selfcraft <gear slot>` command sends the same owned rows after an op 43 kind 6 header
+with the kind 0 header layout. It omits recipe rows. `/selfcraft <gear slot> <token>` applies a manual offer.
+Manual offers and helper offers are scoped separately. Op 44 body byte 9 bit 1 marks manual combine status.

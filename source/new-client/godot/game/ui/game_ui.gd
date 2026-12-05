@@ -70,6 +70,8 @@ var horn_window: SrvHornWindow
 var timer_bar: TimerBarWindow
 var _info_slot := -1                         # the backpack slot the information window shows (SALVAGE / REPAIR)
 var _info_buttons: Array = []
+const SelfCraftPane := preload("res://game/ui/self_craft_window.gd")
+var _self_craft: SelfCraftPane
 var exchange: ExchangeWindow
 var journal: JournalWindow
 var guide: ClassicWindow
@@ -351,25 +353,15 @@ func _build() -> void:
 	body.add_theme_color_override("default_color", UiArt.CREAM)
 	UiArt.themed(body)
 	info.add_child(body)
-	# SALVAGE and REPAIR on the stone foot (the original's item window, ui/isles/miniinfo_window.xml, had SALVAGE and
-	# REPAIR under its text): a backpack item on the server - DetailDisplayHandler 102 / 100 (owner 2026-10-30: "the
-	# crafter self repair salvage stuff")
-	for k in 2:
-		var b := UiArt.button(["SALVAGE", "REPAIR"][k], Vector2(62, 15), 8)
+	# Period Craft/Salvage actions, presented in the backpack item's details.
+	for action in ["REPAIR", "CRAFT", "SALVAGE"]:
+		var b := UiArt.button(action, Vector2(42, 15), 8)
 		b.anchor_top = 1.0
 		b.anchor_bottom = 1.0
-		b.offset_left = 10 + k * 68
-		b.offset_right = b.offset_left + 62
 		b.offset_top = -26
 		b.offset_bottom = -11
 		b.visible = false
-		b.pressed.connect(func():
-			if _info_slot < 0:
-				return
-			if k == 0:
-				Server.salvage(_info_slot)
-			else:
-				Server.self_repair(_info_slot))
+		b.pressed.connect(_use_item_action.bind(action))
 		info.add_child(b)
 		_info_buttons.append(b)
 	info.resized_by_user.connect(func():
@@ -1747,10 +1739,7 @@ func show_info(it: Dictionary, full := true) -> void:
 	var w: ClassicWindow = windows.info
 	var sid := String(it.get("id", ""))
 	_info_slot = int(sid.substr(4)) if Server.active and sid.begins_with("srv:") and sid.substr(4).is_valid_int() else -1
-	if _info_slot < 40 or _info_slot > 79:
-		_info_slot = -1
-	for b in _info_buttons:
-		b.visible = _info_slot >= 0
+	show_item_buttons(_info_slot)
 	(w.get_node("Title") as Label).text = String(it.get("name", "")).to_upper()
 	info_title_con(it)
 	var body := w.get_node("Body") as RichTextLabel
@@ -1844,11 +1833,41 @@ func show_skill_info(entry: Dictionary) -> void:
 	_fit_info(w, body)
 
 
-## SALVAGE / REPAIR under the information window when it shows a backpack item (the server's text for it).
+## Keep the full action row inside even the narrow item details window.
 func show_item_buttons(slot: int) -> void:
 	_info_slot = slot if slot >= 40 and slot <= 79 else -1
+	var it := ItemDb.item("srv:%d" % _info_slot) if Server.inv.has(_info_slot) else {}
+	var can_craft := ItemDb.can_enchant_type(int(it.get("object_type", 0)))
+	var button_width := 42.0 if can_craft else 62.0
+	var x := 10.0
 	for b in _info_buttons:
-		b.visible = _info_slot >= 0
+		b.visible = _info_slot >= 0 and (b.text != "CRAFT" or can_craft)
+		if b.visible:
+			b.offset_left = x
+			b.offset_right = x + button_width
+			x += button_width + 6.0
+
+
+func _use_item_action(action: String) -> void:
+	if _info_slot < 0:
+		return
+	match action:
+		"REPAIR":
+			Server.self_repair(_info_slot)
+		"CRAFT":
+			if _self_craft == null:
+				_self_craft = SelfCraftPane.new()
+				_self_craft.resizable = true
+				_self_craft.patch = [6, 19, 13, 33]
+				_self_craft.size = Vector2(374, 224)
+				_self_craft.min_size = _self_craft.size
+				_self_craft.max_size = _self_craft.size
+				_self_craft.setup("self_craft", "interact", Rect2(), client_pos(245, 180))
+				_add(_self_craft, client_pos(245, 180), false)
+				_self_craft.build()
+			_self_craft.open_for(_info_slot)
+		"SALVAGE":
+			Server.salvage(_info_slot)
 
 
 func _hide_info_buttons() -> void:

@@ -43,6 +43,8 @@ const ENCHANT_WHY := {0: "", 1: "Only crafted items can be enchanted (this item 
 static var enchant_info := {}
 ## the last op 44: {state, reason, destroyed, exploded, step, steps, spent, recipe, secs_left, name, at}
 static var enchant_status := {}
+static var self_craft_info: Dictionary = {}
+static var self_craft_status: Dictionary = {}
 static var _enchant_new := {}                       # the op 43 list while it arrives (the end marker commits it)
 
 ## recipe id -> {level, cost, sell, sec_min, trains, status, secs, trade} (op 42; the last full list of each trade)
@@ -126,6 +128,20 @@ static func enchant(slot: int, kind: String, ids: Array, allow_overcharge := fal
 	return _send("enchant %d spell %s %d" % [slot, ",".join(list), 1 if allow_overcharge else 0])
 
 
+static func enchant_owned(slot: int, token: int) -> bool:
+	return token > 0 and _send("enchant %d owned %d" % [slot, token])
+
+
+static func self_craft(slot: int, token := 0) -> bool:
+	if Server.client == null:
+		return false
+	var command := "&selfcraft %d" % slot
+	if token > 0:
+		command += " %d" % token
+	Server.client.call("Command", command)
+	return true
+
+
 static func enchant_stop() -> bool:
 	return _send("enchantstop")
 
@@ -152,11 +168,11 @@ static func handle(body: PackedByteArray) -> void:
 			if _recipes(body):
 				Server.craft_assist_changed.emit("recipes")
 		OP_ENCHANT_INFO:
-			if _enchant_info(body):
-				Server.craft_assist_changed.emit("enchant_info")
+			var event := _enchant_info(body)
+			if not event.is_empty():
+				Server.craft_assist_changed.emit(event)
 		OP_ENCHANT_STATUS:
-			_enchant_status(body)
-			Server.craft_assist_changed.emit("enchant_status")
+			Server.craft_assist_changed.emit(_enchant_status(body))
 
 
 static func _u16(b: PackedByteArray, i: int) -> int:
@@ -232,11 +248,11 @@ static func _zstr(b: PackedByteArray, from: int) -> Array:
 
 
 ## One op 43 packet; true when it was the end marker (the list it ended is now enchant_info).
-static func _enchant_info(b: PackedByteArray) -> bool:
+static func _enchant_info(b: PackedByteArray) -> String:
 	var kind := int(b[4])
 	match kind:
-		0:                                           # header: a new list starts
-			_enchant_new = {"slot": int(b[5]), "level": int(b[6]), "quality": int(b[7]), "free_slots": int(b[8]),
+		0, 6:                                        # header: helper or manual crafting list
+			_enchant_new = {"manual": kind == 6, "slot": int(b[5]), "level": int(b[6]), "quality": int(b[7]), "free_slots": int(b[8]),
 					"has_proc": b[9] != 0, "can_spell": b[10] != 0, "can_alch": b[11] != 0,
 					"imbue_max": _u16(b, 12), "imbue_used": _u16(b, 14), "spell_skill": _u16(b, 16),
 					"alch_skill": _u16(b, 18), "imbue_cap": _u16(b, 20), "reason": int(b[22]),
@@ -245,7 +261,7 @@ static func _enchant_info(b: PackedByteArray) -> bool:
 					"bonus_count": 0, "gem_quality": 94, "charges": 0}
 		1:                                           # gem rows, 20 bytes each from [6]
 			if _enchant_new.is_empty():
-				return false
+				return ""
 			for k in int(b[5]):
 				var i := 6 + k * 20
 				if i + 20 > b.size():
@@ -255,7 +271,7 @@ static func _enchant_info(b: PackedByteArray) -> bool:
 						"owned": int(b[i + 16]), "can": b[i + 17] != 0, "quality": int(b[i + 18]), "name": ""})
 		2:                                           # tincture rows, 20 bytes each from [6]
 			if _enchant_new.is_empty():
-				return false
+				return ""
 			for k in int(b[5]):
 				var i := 6 + k * 20
 				if i + 20 > b.size():
@@ -266,7 +282,7 @@ static func _enchant_info(b: PackedByteArray) -> bool:
 						"name": "", "desc": ""})
 		3:                                           # names: id u16 + zero-ended "name" or "name|spell description"
 			if _enchant_new.is_empty():
-				return false
+				return ""
 			var at := 6
 			for k in int(b[5]):
 				if at + 2 > b.size():
@@ -280,33 +296,54 @@ static func _enchant_info(b: PackedByteArray) -> bool:
 					_enchant_new.desc[id] = parts[1].strip_edges()
 		4:                                           # the item's imbue facts (right after the header)
 			if _enchant_new.is_empty():
-				return false
+				return ""
 			var over := []
 			for k in 7:
 				over.append(int(b[10 + k]))
 			_enchant_new.merge({"has_imbue": true, "raw_existing": _u16(b, 6), "biggest_existing": _u16(b, 8),
 					"over_success": over, "preserve_mod": b.decode_s8(17), "bonus_count": int(b[18]),
 					"gem_quality": int(b[19]), "charges": int(b[20])}, true)
+		5:                                           # an owned tincture offered for this target
+			if _enchant_new.is_empty() or b.size() < 15:
+				return ""
+			var token := _u32(b, 5)
+			if token == 0:
+				return ""
+			var parts := String(_zstr(b, 14)[0]).split("|", true, 1)
+			(_enchant_new.tinctures as Array).append({"id": -token - 1, "token": token, "kind": int(b[9]),
+					"charges": int(b[10]), "level_req": int(b[11]), "owned": int(b[12]), "proc_chance": int(b[13]),
+					"cost": 0, "secs": 0, "req": 0, "can": false, "name": parts[0],
+					"desc": parts[1] if parts.size() > 1 else ""})
 		0xFF:                                        # the end: names into the rows, the list replaces the old one
 			if _enchant_new.is_empty():
-				return false
+				return ""
 			for g in _enchant_new.gems:
 				g.name = String(_enchant_new.names.get(int(g.id), ""))
 			for t in _enchant_new.tinctures:
-				t.name = String(_enchant_new.names.get(int(t.id), ""))
-				t.desc = String(_enchant_new.desc.get(int(t.id), ""))
+				if not t.has("token"):
+					t.name = String(_enchant_new.names.get(int(t.id), ""))
+					t.desc = String(_enchant_new.desc.get(int(t.id), ""))
 			_enchant_new.at = Time.get_ticks_msec()
-			enchant_info = _enchant_new
+			var manual: bool = _enchant_new.manual
+			if manual:
+				self_craft_info = _enchant_new
+			else:
+				enchant_info = _enchant_new
 			_enchant_new = {}
-			return true
-	return false
+			return "self_craft_info" if manual else "enchant_info"
+	return ""
 
 
-static func _enchant_status(b: PackedByteArray) -> void:
-	enchant_status = {"state": int(b[4]), "reason": int(b[5]), "destroyed": b[6] != 0,
-			"exploded": int(b[5]) == 8 and b[9] != 0, "step": int(b[7]),
+static func _enchant_status(b: PackedByteArray) -> String:
+	var packet := {"state": int(b[4]), "reason": int(b[5]), "destroyed": b[6] != 0,
+			"exploded": int(b[5]) == 8 and (b[9] & 1) != 0, "step": int(b[7]),
 			"steps": int(b[8]), "spent": _u32(b, 10), "recipe": _u16(b, 14), "secs_left": _u32(b, 16),
 			"name": String(_zstr(b, 20)[0]), "at": Time.get_ticks_msec()}
+	if (b[9] & 2) != 0:
+		self_craft_status = packet
+		return "self_craft_status"
+	enchant_status = packet
+	return "enchant_status"
 
 
 static func enchant_state_text(state: int) -> String:

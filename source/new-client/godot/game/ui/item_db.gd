@@ -203,6 +203,12 @@ static func summary(it: Dictionary) -> Array:
 ## Shift+I (Delve): the summary - weapon / armour numbers, magical bonuses and who can use it, worded like the period
 ## item pages that copy the in-game delve ("Damage Type: Slash  DPS: 6.80  Magical Bonuses: Sword: +2 pts  Hits:
 ## 15 pts"). No weapon speed: "Speed has been added to weapon and shield full delves" came in 2004, after 1.65.
+## Mirrors the server's enchantable item types. The server still checks crafted status and skill.
+static func can_enchant_type(object_type: int) -> bool:
+	return (object_type >= 1 and object_type <= 28) or (object_type >= 32 and object_type <= 38) \
+			or object_type == SHIELD_TYPE or object_type == 45 # instrument
+
+
 static func delve(it: Dictionary) -> Array:
 	if it.is_empty():
 		return []

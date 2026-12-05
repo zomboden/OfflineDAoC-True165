@@ -1113,7 +1113,7 @@ func craft(recipe_id: int) -> void:
 ## Salvage / self-repair a backpack item (DetailDisplayHandler 102 / 100), with the original client's own line first.
 func salvage(slot: int) -> void:
 	if client and slot >= 40 and slot <= 79:
-		PlayerData.message.emit("Attempting to salvage your %s." % String(ItemDb.item("srv:%d" % slot).get("name", "item")), "system")
+		PlayerData.message.emit("Attempting to self-salvage your %s." % String(ItemDb.item("srv:%d" % slot).get("name", "item")), "system")
 		_quiet_delves += 1                                # (a GM's "Delve objectType=102" debug line: not shown)
 		client.call("Detail", 102, slot)
 	else:
