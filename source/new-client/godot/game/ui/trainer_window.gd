@@ -9,7 +9,7 @@ extends ClassicWindow
 ## The training preview (owner 2026-10-17, like the old client's "New Styles and Skills"): a panel docked beside the
 ## window - never inside it, so the specialization and Realm Skills lists keep their room for hybrids with many lines -
 ## listing what the clicked specialization teaches and at which level (the server's TrainerWindow codes 3 / 4):
-## learned ones dimmed, the next level's in gold, hovering one names its level and kind.
+## Learned skills are dimmed, the next level is gold, and hovering shows the skill details.
 
 const LIST := Rect2(10, 38, 322, 160)
 const RA_LIST := Rect2(10, 244, 322, 162)
@@ -23,7 +23,6 @@ var _selected_ra := -1                        # a Realm Skills row (its place in
 var _respec: Button
 const PREVIEW_W := 230.0
 const PREVIEW_ICON := 20.0
-const PAGE_KIND := {2: "style", 3: "spell", 4: "song", 5: "ability"}
 var _preview: Control
 var _preview_title: Label
 var _preview_note: Label
@@ -242,13 +241,9 @@ func _scroll_to(row: Control) -> void:
 
 
 func _preview_row(k: Dictionary, col: Color) -> Control:
-	var row := Control.new()
+	var row := PreviewSkillRow.new(k)
 	row.custom_minimum_size = Vector2(PREVIEW_W - 30, PREVIEW_ICON + 1)
-	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	var name := String(k.get("name", ""))
-	var kind := String(PAGE_KIND.get(int(k.page), "skill"))
-	row.tooltip_text = "%s
-Level %d %s" % [name, int(k.level), kind]
 	# the Magic tab's lookup: a spell / style / ability's icons.csv picture + its border
 	var pick: Array = Server.skill_icon({2: "style", 3: "spell", 4: "spell"}.get(int(k.page), "icon"), int(k.icon))
 	var ic := TextureRect.new()
@@ -279,6 +274,59 @@ Level %d %s" % [name, int(k.level), kind]
 	lv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(lv)
 	return row
+
+
+## The preview has its own DetailRequest types and uses the skill's ID even before it is learned.
+class PreviewSkillRow extends Control:
+	const SKILL_KIND := {2: "style", 3: "spell", 4: "song", 5: "ability"}
+	const DETAIL_TYPE := {2: 20, 3: 22, 4: 21, 5: 23}
+
+	var _detail_type: int
+	var _skill_id: int
+	var _skill_name: String
+	var _detail_key: String
+
+	func _init(skill: Dictionary) -> void:
+		mouse_filter = Control.MOUSE_FILTER_PASS
+		var page := int(skill.page)
+		_detail_type = int(DETAIL_TYPE.get(page, 0))
+		_skill_id = int(skill.id)
+		_skill_name = String(skill.get("name", ""))
+		_detail_key = "trainer:%d:%d:%s" % [_detail_type, _skill_id, _skill_name]
+		tooltip_text = "%s\nLevel %d %s" % [_skill_name, int(skill.level), SKILL_KIND.get(page, "skill")]
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_MOUSE_ENTER and Server.active and _detail_type != 0:
+			Server.prefetch_detail(_detail_key, _detail_type, _skill_id, _skill_name, true)
+
+	func _make_custom_tooltip(_for_text: String) -> Object:
+		var details := Server.item_lines(_detail_key)
+		if not details.is_empty():
+			return ItemTooltip.text_box(String(details.caption), details.lines)
+		if Server.active and _detail_type != 0:
+			return PendingPreviewTooltip.new(_detail_key, _skill_name, tooltip_text.get_slice("\n", 1))
+		return null
+
+
+## An open tooltip can outlast its request when the game server is busy.
+class PendingPreviewTooltip extends VBoxContainer:
+	var _key: String
+	var _deadline := Time.get_ticks_msec() + Server.DETAIL_WAIT_MS
+
+	func _init(key: String, skill_name: String, level_text: String) -> void:
+		_key = key
+		add_child(ItemTooltip.text_box(skill_name, [level_text]))
+
+	func _process(_delta: float) -> void:
+		var details := Server.item_lines(_key)
+		if not details.is_empty():
+			var fallback := get_child(0)
+			remove_child(fallback)
+			fallback.queue_free()
+			add_child(ItemTooltip.text_box(String(details.caption), details.lines))
+			set_process(false)
+		elif Time.get_ticks_msec() >= _deadline:
+			set_process(false)
 
 
 ## One list row: the name, its level and the next level / cost in their own columns (the client's lists line up;

@@ -816,19 +816,16 @@ namespace DOL.GS.PacketHandler.Client.v168
 						WriteStyleInfo(objectInfo, style, client);
 						break;
 					}
-					//spells
-				case 22:
-					//songs
-				case 21:
-					// Ability
-				case 23:
+				case 22: // spells
+				case 21: // songs
+				case 23: // abilities
 					{
-						Skill sk = null;
-						if (client.TrainerSkillCache != null)
-						{
-							// Search Id
-							sk = client.TrainerSkillCache.SelectMany(el => el.Item2).Where(e => ((objectType == 23 && e.Item2 == objectId && e.Item1 == 5) || (e.Item2 == objectId && e.Item1 != 5))).OrderBy(e => e.Item1).FirstOrDefault().Item3;
-						}
+						// Styles, spells and abilities can share a numeric ID in the trainer cache.
+						Skill sk = client.TrainerSkillCache?
+							.SelectMany(entry => entry.Item2)
+							.FirstOrDefault(entry => entry.Item2 == objectId &&
+								(objectType == 23 ? entry.Item3 is Ability : entry.Item3 is Spell))
+							?.Item3;
 						
 						if (sk == null) return;
 						

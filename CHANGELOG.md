@@ -4,6 +4,8 @@ The newest version is first.
 
 ## 1.3 (coming next)
 
+- Hover over a skill in the trainer preview to see its full description, including spells and styles you have yet to learn.
+
 - The six Wildling Scouts camp on the peninsula west of Vasudheim. Troubled Wild points to the new camp, which players and gamebots can reach on foot.
 
 - The Account Vault has a centered title and a more compact coin panel. The page arrows and page count remain with the item list.
