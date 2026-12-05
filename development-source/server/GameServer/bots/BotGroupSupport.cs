@@ -275,9 +275,13 @@ namespace DOL.GS
             return count;
         }
 
+        internal static bool IsStatusCure(Spell spell) =>
+            spell?.SpellType is eSpellType.CureMezz or eSpellType.CureDisease or eSpellType.CurePoison;
+
         public static GameLiving ReserveHeal(GameBot bot, Spell spell, GameLiving preferred)
         {
-            if (!spell.IsHealing || spell.Target != eSpellTarget.REALM || spell.IsInstantCast || spell.Duration > 0)
+            // Cure selection already found the affected ally. HP triage cannot retarget it.
+            if (IsStatusCure(spell) || !spell.IsHealing || spell.Target != eSpellTarget.REALM || spell.IsInstantCast || spell.Duration > 0)
                 return preferred;
             bool sharedSupport = CompanionRaid.IsMember(bot) || AutonomousRealmRaid.HasSharedSupport(bot);
             // Q5: every bot party shares heal claims, not only raids (two healers of an 8-man landed on the same target)

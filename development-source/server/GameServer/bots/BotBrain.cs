@@ -7292,7 +7292,15 @@ namespace DOL.AI.Brain
             const byte ManaThreshold = 90;
             const long CureDelay = 5000;
 
-            if (AlreadyCheckedHeals || (!Body.CanCastHealSpells && !(Body.Group != null && BotBody.ResurrectionSpell != null)) || Body.IsStunned || Body.IsMezzed || Body.IsSilenced)
+            if (AlreadyCheckedHeals || Body.IsStunned || Body.IsMezzed || Body.IsSilenced)
+                return false;
+
+            Group group = Body.Group;
+            bool canHeal = Body.CanCastHealSpells;
+            bool canCurePoison = BotBody.CurePoison != null || (group != null && BotBody.CurePoisonGroup != null);
+            bool canCureDisease = BotBody.CureDisease != null || (group != null && BotBody.CureDiseaseGroup != null);
+            bool canCure = (group != null && BotBody.CureMezz != null) || canCurePoison || canCureDisease;
+            if (!canHeal && !canCure && !(group != null && BotBody.ResurrectionSpell != null))
                 return false;
 
             AlreadyCheckedHeals = true;
@@ -7317,7 +7325,8 @@ namespace DOL.AI.Brain
             if (!passiveHealing && TryResurrectSiegeComrade())
                 return true;
 
-            if (!Body.CanCastHealSpells) return false;
+            if (!canHeal && !canCure)
+                return false;
 
             // Check if we can cast any instant heals
             bool canCastInstantHeal = CheckHealSpell(BotBody.HealInstant);
@@ -7347,10 +7356,10 @@ namespace DOL.AI.Brain
             int groupHealChoice = classic165 ? CompanionOptions165.Choice(BotBody, CompanionOptions165.GroupHealingKey) : 0;
             bool groupInFight = false;
 
-            // Check group health
-            if (Body.Group != null)
+            // A cure-only caster can skip HP triage, including raid and pet searches.
+            if (canHeal && group != null)
             {
-                foreach (GameLiving member in Body.Group.GetMembersInTheGroup())
+                foreach (GameLiving member in group.GetMembersInTheGroup())
                 {
                     if (!member.IsAlive || !InSupportReach(member))
                         continue;
@@ -7443,7 +7452,7 @@ namespace DOL.AI.Brain
                 // leader needs a heal, prefer that player over autonomous bot members;
                 // healthy leaders do not prevent the healer from tending the rest.
                 GamePlayer assistedPlayer = AssistedPlayer;
-                if (BotBody.IsPlayerLedGroup && assistedPlayer?.IsAlive == true && Body.Group.IsInTheGroup(assistedPlayer) &&
+                if (BotBody.IsPlayerLedGroup && assistedPlayer?.IsAlive == true && group.IsInTheGroup(assistedPlayer) &&
                     InSupportReach(assistedPlayer))
                 {
                     bool playerNeedsHealing = assistedPlayer.HealthPercent < needAt || (IsHealer && assistedPlayer.HealthPercent < healerNeedAt);
@@ -7462,7 +7471,7 @@ namespace DOL.AI.Brain
                 // ordinary group triage.
                 GameLiving relicCarrier = RelicCarriers()
                     .FirstOrDefault(carrier => carrier?.IsAlive == true && carrier.Realm == BotBody.Realm &&
-                                               (Body.Group.IsInTheGroup(carrier) || BotBody.IsAutonomousWorldBot &&
+                                               (group.IsInTheGroup(carrier) || BotBody.IsAutonomousWorldBot &&
                                                 AutonomousObjectiveAssignments.Is(BotBody, eAutonomousObjectiveKind.RvR)) && CanHealRelicCarrier(carrier));
                 if (relicCarrier != null && relicCarrier.HealthPercent < 100 &&
                     (!BotBody.IsPlayerCompanion ||
@@ -7476,7 +7485,7 @@ namespace DOL.AI.Brain
                     numNeedHealing = Math.Max(1, numNeedHealing);
                 }
             }
-            else
+            else if (canHeal)
             {
                 amountToHeal = BotBody.MaxHealth - BotBody.Health;
 
@@ -7497,8 +7506,9 @@ namespace DOL.AI.Brain
             // RvR support uses ordinary, range/LOS-checked single-target heals.
             // This does not extend PvE/companion triage to unrelated NPCs.
             // Battlegrounds fix 2026-11-12 (G2): a PvP-focus healer in its battleground supports its realm there too.
-            if (BotBody.IsAutonomousWorldBot && (AutonomousObjectiveAssignments.Is(BotBody, eAutonomousObjectiveKind.RvR) ||
-                                                 AutonomousObjectiveAssignments.IsBattlegroundPvp(BotBody)))
+            if (canHeal && BotBody.IsAutonomousWorldBot &&
+                (AutonomousObjectiveAssignments.Is(BotBody, eAutonomousObjectiveKind.RvR) ||
+                 AutonomousObjectiveAssignments.IsBattlegroundPvp(BotBody)))
             {
                 // Q30: held 2 s, ranked before any line-of-sight raycast (BotBrain.RvrSupport.cs)
                 GameLiving support = RvrSupportTarget();
@@ -7511,7 +7521,7 @@ namespace DOL.AI.Brain
                 }
             }
 
-            if (AutonomousRealmRaid.HasSharedSupport(BotBody))
+            if (canHeal && AutonomousRealmRaid.HasSharedSupport(BotBody))
             {
                 // Lowest-health raid member or pet in range, without sorting the whole roster.
                 GameLiving raidPatient = null;
@@ -7567,12 +7577,17 @@ namespace DOL.AI.Brain
             {
                 // owner 2026-11-10: read the group once; a bot leaving it mid-turn made Body.Group null here (NRE,
                 // NpcService removed the bot from the world)
-                if (Body.Group is Group cureGroup)
+                if (isCastingHeal && BotGroupSupport.IsStatusCure(BotBody.castingComponent.SpellHandler?.Spell))
+                    return true;
+
+                if (group != null)
                 {
-                    foreach (GameLiving member in cureGroup.GetMembersInTheGroup().OrderBy(member => member == AssistedPlayer ? 0 : 1))
+                    if (CheckHealSpell(BotBody.CureMezz))
                     {
-                        if (member.IsMezzed && member != Body && InSupportReach(member) && CheckHealSpell(BotBody.CureMezz))
+                        foreach (GameLiving member in group.GetMembersInTheGroup().OrderBy(member => member == AssistedPlayer ? 0 : 1))
                         {
+                            if (member == Body || !member.IsAlive || !member.IsMezzed || !InSupportReach(member))
+                                continue;
                             spellToCast = BotBody.CureMezz;
                             spellTarget = member;
                             break;
@@ -7585,7 +7600,7 @@ namespace DOL.AI.Brain
                             .OrderByDescending(spell => spell.Level).FirstOrDefault() is Spell cureNearsight &&
                         CheckHealSpell(cureNearsight))
                     {
-                        GameLiving blinded = cureGroup.GetMembersInTheGroup().FirstOrDefault(member => member.IsAlive &&
+                        GameLiving blinded = group.GetMembersInTheGroup().FirstOrDefault(member => member.IsAlive &&
                             InSupportReach(member) && member.effectListComponent.ContainsEffectForEffectType(eEffect.Nearsight));
                         if (blinded != null)
                         {
@@ -7594,42 +7609,25 @@ namespace DOL.AI.Brain
                         }
                     }
 
-                    if (spellToCast == null && nextCureTime < GameLoop.GameLoopTime)
+                    if (spellToCast == null && (canCureDisease || canCurePoison) && nextCureTime < GameLoop.GameLoopTime)
                     {
-                        foreach (GameLiving member in cureGroup.GetMembersInTheGroup().OrderBy(member => member == AssistedPlayer ? 0 : 1))
+                        Spell disease = CheckHealSpell(BotBody.CureDisease) ? BotBody.CureDisease :
+                            CheckHealSpell(BotBody.CureDiseaseGroup) ? BotBody.CureDiseaseGroup : null;
+                        Spell poison = CheckHealSpell(BotBody.CurePoison) ? BotBody.CurePoison :
+                            CheckHealSpell(BotBody.CurePoisonGroup) ? BotBody.CurePoisonGroup : null;
+                        if (disease != null || poison != null)
                         {
-                            if (!InSupportReach(member))
-                                continue;
-                            if (member.IsDiseased)
+                            foreach (GameLiving member in group.GetMembersInTheGroup().OrderBy(member => member == AssistedPlayer ? 0 : 1))
                             {
-                                if (CheckHealSpell(BotBody.CureDisease))
-                                {
-                                    spellToCast = BotBody.CureDisease;
-                                    spellTarget = member;
-                                    break;
-                                }
-                                else if (CheckHealSpell(BotBody.CureDiseaseGroup))
-                                {
-                                    spellToCast = BotBody.CureDiseaseGroup;
-                                    spellTarget = member;
-                                    break;
-                                }
-                            }
-
-                            if (member.IsPoisoned)
-                            {
-                                if (CheckHealSpell(BotBody.CurePoison))
-                                {
-                                    spellToCast = BotBody.CurePoison;
-                                    spellTarget = member;
-                                    break;
-                                }
-                                else if (CheckHealSpell(BotBody.CurePoisonGroup))
-                                {
-                                    spellToCast = BotBody.CurePoisonGroup;
-                                    spellTarget = member;
-                                    break;
-                                }
+                                if (!member.IsAlive || !InSupportReach(member))
+                                    continue;
+                                Spell cure = disease != null && member.IsDiseased ? disease :
+                                    poison != null && member.IsPoisoned ? poison : null;
+                                if (cure == null)
+                                    continue;
+                                spellToCast = cure;
+                                spellTarget = member;
+                                break;
                             }
                         }
                     }
@@ -7641,7 +7639,7 @@ namespace DOL.AI.Brain
                         spellToCast = BotBody.CureDisease;
                         spellTarget = BotBody;
                     }
-                    else if (BotBody.IsPoisoned && nextCureTime < GameLoop.GameLoopTime && CheckHealSpell(BotBody.CurePoison))
+                    else if (nextCureTime < GameLoop.GameLoopTime && CheckHealSpell(BotBody.CurePoison) && BotBody.IsPoisoned)
                     {
                         spellToCast = BotBody.CurePoison;
                         spellTarget = BotBody;
@@ -7725,6 +7723,9 @@ namespace DOL.AI.Brain
                     ? BotBody.HealInstant : null;
             if (spellToCast != null && spellTarget != null)
             {
+                if (BotGroupSupport.IsStatusCure(spellToCast) && BotBody.castingComponent.HasPendingSkillRequests)
+                    return true;
+
                 spellTarget = BotGroupSupport.ReserveHeal(BotBody, spellToCast, spellTarget);
                 if (spellTarget == null) return isCastingHeal;
                 if (!BotBody.IsWithinRadius(spellTarget, BotBody.castingComponent.CalculateSpellRange(spellToCast)))

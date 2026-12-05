@@ -4,6 +4,8 @@ The newest version is first.
 
 ## 1.3 (coming next)
 
+- Companions and world bots use learned de-mez spells even if they have no direct heal. Cure mesmerization, poison, and disease stay aimed at the affected ally in parties and raids, including at full health.
+
 ## 1.2
 
 - The mini-group stance toggle has larger, bolder text centered above the party health bars.
