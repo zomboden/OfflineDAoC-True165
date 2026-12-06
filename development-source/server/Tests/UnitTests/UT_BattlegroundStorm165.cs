@@ -49,6 +49,18 @@ namespace DOL.GS.Tests
                 sealedKeep), Is.EqualTo(expected));
         }
 
+        [TestCase(252, 2, 2, 89_999, true, true)]
+        [TestCase(252, 2, 2, 90_000, true, false)]
+        [TestCase(252, 2, 1, 10_000, true, false)]
+        [TestCase(252, 2, 2, 10_000, false, false)]
+        [TestCase(253, 4, 4, 10_000, true, false)]
+        public void OnlyRecentThidrankiSurvivorsCanResumeAfterARepairedGate(
+            int region, int alive, int nearby, long now, bool innerBreachedAndSealed, bool expected)
+        {
+            Assert.That(AutonomousBattlegroundWave.CanResumeAfterGateRepair((ushort)region, alive, nearby,
+                now, 90_000, innerBreachedAndSealed), Is.EqualTo(expected));
+        }
+
         [TestCase(3, true, 0, AutonomousBattlegroundWave.RallyDecision.Hold)]
         [TestCase(6, true, 10_000, AutonomousBattlegroundWave.RallyDecision.Push)]
         [TestCase(8, false, 49_999, AutonomousBattlegroundWave.RallyDecision.Hold)]

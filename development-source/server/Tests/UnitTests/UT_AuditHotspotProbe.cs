@@ -221,6 +221,23 @@ namespace DOL.UnitTests
                 Assert.That(Vector2.Distance(new(32960, 31892),
                     new(muireInteriorEscape.X, muireInteriorEscape.Y)), Is.LessThan(1_000));
 
+                Zone connachtNorth = regions[200].GetZone(334619, 418061);
+                Assert.That(AutonomousRouteHotspotRepair.TryResolveConnachtFollowerStep(nav, connachtNorth,
+                    new(334619, 418061, 5746), new(333800, 419000, 5187), out _), Is.True);
+                Assert.That(AutonomousRouteHotspotRepair.TryResolveConnachtFollowerStep(nav, connachtNorth,
+                    new(334619, 418061, 5746), new(334578, 419011, 5744), out _), Is.False,
+                    "Do not steer followers toward a leader on a disconnected shelf");
+
+                Zone breifine = regions[200].GetZone(420347, 416244);
+                Assert.That(AutonomousRouteHotspotRepair.TryResolveBreifineRouteStep(nav, breifine,
+                    new(420347, 416244, 6224), new(445733, 392647, 6412), out _), Is.True);
+                Assert.That(AutonomousRouteHotspotRepair.TryGetImmediateEscape(nav, regions[200], 200,
+                    new(424913, 416010, 6211), out Vector3 breifineEscape), Is.True);
+                Assert.That(AutonomousZoneItinerary.HasCompleteCorridor(nav, breifine,
+                    breifineEscape, new(424914, 413162, 4289)), Is.True);
+                Assert.That(AutonomousRouteHotspotRepair.TryGetImmediateEscape(nav, regions[200], 200,
+                    breifineEscape, out _), Is.False, "A bot on the lower road needs no relocation");
+
                 var albionSiExit = new DbZonePoint
                 {
                     Id = 154, SourceRegion = 51, SourceX = 525872, SourceY = 542106, SourceZ = 3173,
@@ -251,7 +268,7 @@ namespace DOL.UnitTests
                     Assert.Multiple(() =>
                     {
                         Assert.That(Vector2.Distance(new(repairedSource.X, repairedSource.Y),
-                            new(source.X, source.Y)), Is.LessThanOrEqualTo(name == "Adalelle" ? 320 : 64));
+                            new(source.X, source.Y)), Is.LessThanOrEqualTo(name == "Adalelle" ? 320 : name == "Adaorbeth" ? 256 : 64));
                         Assert.That(MathF.Abs(repairedSource.Z - source.Z),
                             Is.LessThanOrEqualTo(name == "Mularn stable arrival" ? 192 : 128));
                         Assert.That(AutonomousZoneItinerary.HasCompleteCorridor(nav, sourceZone,

@@ -6587,11 +6587,11 @@ namespace DOL.AI.Brain
                     // Health-cost buffs only once the Savage is actually at its
                     // target, never while still walking up (a level 1 Savage
                     // arrived half dead), and just one of them below level 10.
-                    bool atTarget = Body.TargetObject is GameLiving buffTarget && buffTarget.IsAlive &&
-                        Body.IsWithinRadius(buffTarget, Body.MeleeAttackRange + 150);
-                    if (atTarget &&
+                    // Group cleanup and combat events can clear TargetObject during this AI turn.
+                    if (Body.TargetObject is GameLiving { IsAlive: true } buffTarget &&
+                        Body.IsWithinRadius(buffTarget, Body.MeleeAttackRange + 150) &&
                         SavageBotCombatPolicy.ShouldUseBuff(spell.SpellType, Body.HealthPercent, activeSavageBuffs, Body.Level,
-                            ((GameLiving)Body.TargetObject).HealthPercent) &&
+                            buffTarget.HealthPercent) &&
                         !LivingHasEffect(Body, spell))
                         castSpell = true;
                     break;

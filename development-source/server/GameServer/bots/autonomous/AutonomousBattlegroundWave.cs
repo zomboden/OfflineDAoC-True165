@@ -133,6 +133,10 @@ public static class AutonomousBattlegroundWave
                 TrackThidrankiInnerGate(wave, bracket, central, bot.Realm, now);
                 bool finishingBreach = CanFinishFreshBreach(bracket.RegionId, wave.PartyAlive, wave.NearKeep,
                     now, wave.InnerGateProgressUntil, KeepRaidDoors.Sealed(central));
+                // If the outer gate closes again after a breach, keep the surviving party
+                // on the assault briefly. Normal gate selection still makes it clear that gate.
+                finishingBreach |= CanResumeAfterGateRepair(bracket.RegionId, wave.PartyAlive, wave.NearKeep,
+                    now, wave.InnerGateProgressUntil, wave.BestInnerGateHealth == 0 && KeepRaidDoors.Sealed(central));
                 if (wave.PartyAlive < WaveSpentNearKeep && !finishingBreach)
                     EndWave(wave, bot.Realm, bracket, now, regroup: true, reason: "party-depleted");
                 else if (wave.PartyRegroupUntil != 0)
@@ -428,6 +432,9 @@ public static class AutonomousBattlegroundWave
 
     public static bool CanFinishFreshBreach(ushort region, int alive, int near, long now, long until, bool sealedKeep) =>
         region == 252 && !sealedKeep && alive >= 2 && near >= 2 && now < until;
+
+    public static bool CanResumeAfterGateRepair(ushort region, int alive, int near, long now, long until, bool innerBreachedAndSealed) =>
+        region == 252 && innerBreachedAndSealed && alive >= 2 && near >= 2 && now < until;
 
     private static void TrackThidrankiInnerGate(Wave wave, BattlegroundBrackets.Bracket bracket, AbstractGameKeep keep,
         eRealm realm, long now)

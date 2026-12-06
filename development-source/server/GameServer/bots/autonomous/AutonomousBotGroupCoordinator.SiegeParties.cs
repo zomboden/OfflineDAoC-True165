@@ -85,10 +85,13 @@ public static partial class AutonomousBotGroupCoordinator
             var ordered = units.OrderByDescending(unit => unit.Any(AutonomousBattlegroundWave.ReadyHealer))
                 .ThenByDescending(unit => unit.Any(bot => BotSiegeRuntime.Item(bot, ramKit) != null))
                 .ThenByDescending(unit => unit.Any(BotPartyRoles.IsTank)).ThenByDescending(unit => unit.Length);
-            var chosen = new List<GameBot>(SiegePartySize);
-            foreach (GameBot[] unit in ordered)
-                if (chosen.Count + unit.Length <= SiegePartySize)
-                    chosen.AddRange(unit);
+            List<GameBot> chosen = regionId is 252 or 253
+                ? ChooseBattlegroundMuster(ordered, minimum, requireSupport)
+                : new List<GameBot>(SiegePartySize);
+            if (regionId is not (252 or 253))
+                foreach (GameBot[] unit in ordered)
+                    if (chosen.Count + unit.Length <= SiegePartySize)
+                        chosen.AddRange(unit);
             if (chosen.Count < minimum || requireSupport && !chosen.Any(AutonomousBattlegroundWave.ReadyHealer))
                 return null;
             GameBot leader = chosen.FirstOrDefault(BotPartyRoles.IsTank) ?? chosen[0];
@@ -127,6 +130,34 @@ public static partial class AutonomousBotGroupCoordinator
                      $"size={joined.Length} members={string.Join(",", joined.Select(member => member.Name))}");
             return party;
         }
+    }
+
+    // Preserve the whole-group rule. Greedy packing can take three supported recruits and
+    // strand a ready group of six, even when a valid party exists. There are only eight seats.
+    private static List<GameBot> ChooseBattlegroundMuster(IEnumerable<GameBot[]> units, int minimum, bool requireSupport)
+    {
+        var best = new List<GameBot>[SiegePartySize + 1, 2];
+        best[0, 0] = [];
+        foreach (GameBot[] unit in units)
+        {
+            bool hasHealer = unit.Any(AutonomousBattlegroundWave.ReadyHealer);
+            for (int seats = SiegePartySize - unit.Length; seats >= 0; seats--)
+            {
+                for (int supported = 0; supported <= 1; supported++)
+                {
+                    if (best[seats, supported] is not { } previous)
+                        continue;
+                    int nextSupport = hasHealer ? 1 : supported;
+                    best[seats + unit.Length, nextSupport] ??= [.. previous, .. unit];
+                }
+            }
+        }
+
+        for (int supported = 1; supported >= (requireSupport ? 1 : 0); supported--)
+            for (int seats = SiegePartySize; seats >= minimum; seats--)
+                if (best[seats, supported] is { } party)
+                    return party;
+        return [];
     }
 
     private static bool TryFormSiegeParty(AutonomousRvrEventLayer.SoloSiegeRoster roster, GameBot[] members)

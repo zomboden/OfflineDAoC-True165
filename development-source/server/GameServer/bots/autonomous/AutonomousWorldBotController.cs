@@ -2046,6 +2046,16 @@ namespace DOL.GS
                     bot.StopMoving();
                 }
             }
+            else if (!tight && (!bot.IsMoving || _issuedRouteDestination is Vector3 issued &&
+                Vector3.DistanceSquared(issued, AutonomousRouteHotspotRepair.ConnachtFollowerShoulder) < 32 * 32) &&
+                !bot.IsCasting && !bot.InCombat && !bot.IsCrowdControlled && !bot.IsRecoveryResting &&
+                bot.CurrentZone == leader.CurrentZone &&
+                Distance(bot.X, bot.Y, leader.X, leader.Y) > 650 &&
+                AutonomousRouteHotspotRepair.TryResolveConnachtFollowerStep(PathfindingProvider.Instance,
+                    bot.CurrentZone, new(bot.X, bot.Y, bot.Z), new(leader.X, leader.Y, leader.Z), out Vector3 shoulder))
+            {
+                IssuePath(bot, shoulder, preciseArrival: true);
+            }
             else if (Vector3.DistanceSquared(new(bot.X, bot.Y, bot.Z), formation) < FormationFollowReach * FormationFollowReach)
             {
                 // Move as one unit: the movement service keeps this slot around the leader between AI turns,
@@ -5989,9 +5999,15 @@ namespace DOL.GS
                     current, destination, _routeRecoveryWaypoint, failedDestination);
             Vector3 onwardDestination = bypassFailedCorner ? destination : failedDestination;
             Vector3? rejectedCorner = bypassFailedCorner ? failedDestination : null;
-            if (AutonomousRouteRecoveryPolicy.ShouldAbandon(_routeStallReplans) ||
-                !TryFindLocalRecoveryWaypoint(bot, current, destination, onwardDestination,
-                    _routeStallReplans, rejectedCorner, out Vector3 recovery))
+            Vector3 recovery = default;
+            bool foundRecovery = _routeStallReplans == 1 &&
+                AutonomousRouteHotspotRepair.TryResolveBreifineRouteStep(PathfindingProvider.Instance,
+                    bot.CurrentZone, current, destination, out recovery);
+            if (!foundRecovery)
+                foundRecovery = !AutonomousRouteRecoveryPolicy.ShouldAbandon(_routeStallReplans) &&
+                    TryFindLocalRecoveryWaypoint(bot, current, destination, onwardDestination,
+                        _routeStallReplans, rejectedCorner, out recovery);
+            if (!foundRecovery)
             {
                 Log.Warn($"AUTONOMOUS_ROUTE_RECOVERY bot={bot.Name} id={bot.DatabaseID} " +
                          $"level={bot.Level} realm={GlobalConstants.RealmToName(bot.Realm)} class=\"{bot.ClassName}\" " +

@@ -124,6 +124,10 @@ public static class AutonomousRouteHotspotRepair
         // the keep yard, which routes to the whole frontier.
         new(100, new(596640, 632288), 650, new(596364, 631509, 5971), new(600862, 628700, 5769), 5976),
         new(200, new(312250, 472500), 4_000, ConnachtMainRoad, ConnachtMainNetworkWitness),
+        // Separate shelves above the northeast Breifine travel floor. Native paths from these
+        // shelves terminate at the lip; the lower points both reach the logged dungeon approach.
+        new(200, new(423424, 416032), 340, new(423424, 415430, 5502), new(424914, 413162, 4289), 6083),
+        new(200, new(424913, 416010), 420, new(424913, 415410, 5672), new(424914, 413162, 4289), 6212),
 
         // Four measured Lough Derg terrain pockets are locally present but do
         // not connect to the ordinary travel/formation network. Each escape was
@@ -272,10 +276,58 @@ public static class AutonomousRouteHotspotRepair
                 return false;
 
             corrected = actorFloor.Value;
+            // The narrow ledge feeds actors back onto the same polygon edge after a tiny
+            // correction. Use nearby interior ground only if it stays on the same corridor.
+            if (edge.Id == 154 && hotspot.Center.X == 530813 &&
+                AutonomousNavigationSurface.TryFloor(nav, actorZone, new(530813, 543231, 3670), out Vector3 inset) &&
+                Vector2.DistanceSquared(new(actor.X, actor.Y), new(inset.X, inset.Y)) <= 256 * 256 &&
+                MathF.Abs(inset.Z - actor.Z) <= 128 &&
+                AutonomousZoneItinerary.HasCompleteCorridor(nav, actorZone, actorFloor.Value, inset) &&
+                AutonomousZoneItinerary.HasCompleteCorridor(nav, actorZone, inset, portalFloor.Value) &&
+                AutonomousZoneItinerary.HasCompleteCorridor(nav, actorZone, portalFloor.Value, inset))
+                corrected = inset;
             return true;
         }
 
         return false;
+    }
+
+    internal static readonly Vector3 ConnachtFollowerShoulder = new(334019, 418061, 5222);
+
+    public static bool TryResolveConnachtFollowerStep(IPathfindingMgr nav, Zone zone, Vector3 current,
+        Vector3 leader, out Vector3 step)
+    {
+        step = default;
+        if (zone?.ID != 207 ||
+            Vector2.DistanceSquared(new(current.X, current.Y), new(334619, 418061)) > 440 * 440 ||
+            current.Z is < 5500 or > 6100 || leader.X >= 334450)
+            return false;
+
+        if (!AutonomousNavigationSurface.TryFloor(nav, zone, ConnachtFollowerShoulder, out Vector3 floor) ||
+            !AutonomousNavigationSurface.TryFloor(nav, zone, leader, out Vector3 leaderFloor) ||
+            !AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, current, floor) ||
+            !AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, floor, leaderFloor))
+            return false;
+        step = floor;
+        return true;
+    }
+
+    public static bool TryResolveBreifineRouteStep(IPathfindingMgr nav, Zone zone, Vector3 current,
+        Vector3 destination, out Vector3 step)
+    {
+        step = default;
+        if (zone?.ID != 212 || current.X is < 419400 or > 420800 ||
+            current.Y is < 415950 or > 416550 || current.Z is < 5970 or > 6350 ||
+            destination.X <= 421000 && destination.Y >= 415700)
+            return false;
+
+        // A short downhill leg stays on the connected surface and avoids
+        // the partial-path ledge. The ordinary planner handles the next leg.
+        if (!AutonomousNavigationSurface.TryFloor(nav, zone, new(420347, 415644, 5654), out Vector3 floor) ||
+            !AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, current, floor))
+            return false;
+        step = floor;
+        return true;
     }
 
     public static bool IsJordheimServicePocket(ushort regionId, Vector3 position) =>

@@ -108,9 +108,11 @@ namespace DOL.GS
                     if (_crewSpotRam != null)
                         LeaveRamCrew(bot);
                 }
-                bool coordinateGuardFight = classic && shutGate != null &&
+                bool coordinateGuardFight = classic &&
                     AutonomousBattlegroundWave.CoordinatesGuardFight(bracket.RegionId) &&
                     AutonomousBattlegroundWave.IsCommittedToKeep(bot, central);
+                GameKeepDoor guardPost = shutGate ?? (coordinateGuardFight && bracket.RegionId == 252
+                    ? LastBattlegroundRaidGate(central) : null);
                 // The realm assaults as one wave (AutonomousBattlegroundWave); a bot in a fight finishes it first.
                 if (!bot.InCombat && (classic || shutGate != null))
                 {
@@ -122,20 +124,20 @@ namespace DOL.GS
                     if (classic && AutonomousBattlegroundWave.TryHoldForPush(bot, bracket, central,
                             out Vector3 rally, out string ready))
                         return HoldBattlegroundAssault(bot, bracket, central, rally, "Mustering for the keep assault", ready);
-                    if (classic && HoldBattlegroundColumn(bot, bracket, central, shutGate, coordinateGuardFight))
+                    if (classic && HoldBattlegroundColumn(bot, bracket, central, shutGate, coordinateGuardFight && shutGate != null))
                         return true;
                 }
 
                 // Keep the ordinary threat scan and combat AI. At the gate, agree on a nearby
                 // reachable guard before spending the push's time on the door or a siege errand.
                 GameLiving target = null;
-                if (classic && shutGate != null && bot.IsWithinRadius(shutGate, BattlegroundGuardClearRadius))
+                if (classic && guardPost != null && bot.IsWithinRadius(guardPost, BattlegroundGuardClearRadius))
                 {
                     Group party = bot.Group;
                     if (coordinateGuardFight && party?.LivingLeader is GameBot { IsAlive: true } leader && leader != bot)
                     {
-                        var calledGuard = CalledBattlegroundGuard(central, shutGate, leader);
-                        target = BattlegroundGuardAssist(bot, shutGate, leader, calledGuard);
+                        var calledGuard = CalledBattlegroundGuard(central, guardPost, leader);
+                        target = BattlegroundGuardAssist(bot, guardPost, leader, calledGuard);
                         if (target == null && calledGuard != null)
                         {
                             // Hold support range while the leader clears the gate. The normal brain still has
@@ -146,7 +148,7 @@ namespace DOL.GS
                             return true;
                         }
                     }
-                    else
+                    else if (shutGate != null)
                         target = FindRvrTarget(bot, shutGate);
                 }
                 if (target == null && classic && shutGate != null && TryRunSiegeJob(bot, allowSupplyErrand: false))
@@ -191,9 +193,7 @@ namespace DOL.GS
 
                     // Walk beyond the final raid door. Arriving near a door centre did not
                     // mean the bot had crossed it, and nearest-gate selection changed mid-walk.
-                    GameKeepDoor innerGate = central.Doors.Values
-                        .Where(door => KeepRaidDoors.IsRaidGate(central, door))
-                        .OrderByDescending(KeepRaidDoors.Number).FirstOrDefault();
+                    GameKeepDoor innerGate = LastBattlegroundRaidGate(central);
                     if (innerGate != null && !_battlegroundGatePassed)
                     {
                         Vector3 inner = BattlegroundBreachPoint(central, innerGate);
@@ -502,6 +502,10 @@ namespace DOL.GS
             bot.StopMoving();
         }
 
+        private static GameKeepDoor LastBattlegroundRaidGate(AbstractGameKeep keep) =>
+            keep.Doors.Values.Where(door => KeepRaidDoors.IsRaidGate(keep, door))
+                .OrderByDescending(KeepRaidDoors.Number).FirstOrDefault();
+
         private static GameKeepGuard CalledBattlegroundGuard(AbstractGameKeep keep, GameKeepDoor gate, GameBot leader)
         {
             if (!leader.IsAlive || !(leader.InCombat || leader.IsAttacking || (leader.Brain as BotBrain)?.HasAggro == true) ||
@@ -552,7 +556,11 @@ namespace DOL.GS
                 return null;
 
             var keep = CentralKeep(BattlegroundBrackets.ForRegion(bot.CurrentRegionID));
-            if (!AutonomousBattlegroundWave.IsCommittedToKeep(bot, keep) || ClosedMainGate(keep) is not { } gate ||
+            if (!AutonomousBattlegroundWave.IsCommittedToKeep(bot, keep))
+                return null;
+            // The inner gate guard pack still needs a shared target after both doors fall.
+            var gate = ClosedMainGate(keep) ?? (bot.CurrentRegionID == 252 ? LastBattlegroundRaidGate(keep) : null);
+            if (gate == null ||
                 !bot.IsWithinRadius(gate, BattlegroundGuardClearRadius))
                 return null;
 
