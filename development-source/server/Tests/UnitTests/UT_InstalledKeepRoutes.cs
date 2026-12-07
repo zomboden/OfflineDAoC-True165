@@ -4,6 +4,7 @@ using System.Data.SQLite;
 using System.IO;
 using System.Numerics;
 using System.Linq;
+using System.Runtime.InteropServices;
 using NUnit.Framework;
 
 namespace DOL.GS.Tests;
@@ -11,6 +12,66 @@ namespace DOL.GS.Tests;
 [TestFixture, NonParallelizable, Explicit("Read-only installed keep navigation")]
 public class UT_InstalledKeepRoutes
 {
+    private bool _previousClassicMode;
+
+    [OneTimeSetUp]
+    public void SelectInstalledDetour()
+    {
+        _previousClassicMode = Classic165Mode.IsOn;
+        ServerProperties.Properties.CLASSIC165_MODE = true;
+        string native = Environment.GetEnvironmentVariable("OFFLINE_DAOC_TEST_DETOUR");
+        if (!string.IsNullOrEmpty(native))
+            NativeLibrary.SetDllImportResolver(typeof(LocalPathfindingMgr).Assembly,
+                (name, assembly, search) => name == "lib/Detour" ? NativeLibrary.Load(native) : IntPtr.Zero);
+    }
+
+    [OneTimeTearDown]
+    public void RestoreMode() => ServerProperties.Properties.CLASSIC165_MODE = _previousClassicMode;
+
+    [Test]
+    public void PennineCliffIsExcludedAndTheGroundRouteToHurburyStaysOpen()
+    {
+        string previous = Environment.CurrentDirectory;
+        Zone pennine = new(null, 14, "Pennine Mountains", 565248, 352256, 65536, 65536,
+            14, false, 0, false, 0, 0, 0, 0, 0);
+        Zone snowdonia = new(null, 12, "Snowdonia", 499712, 303104, 65536, 65536,
+            12, false, 0, false, 0, 0, 0, 0, 0);
+        try
+        {
+            Environment.CurrentDirectory = Environment.GetEnvironmentVariable("OFFLINE_DAOC_NAV_ROOT");
+            LocalPathfindingMgr.LoadNavMesh(pennine);
+            LocalPathfindingMgr.LoadNavMesh(snowdonia);
+            var nav = PathfindingProvider.LocalPathfindingMgr;
+            Assert.That(nav.HasNavmesh(pennine), Is.True);
+            Assert.That(nav.HasNavmesh(snowdonia), Is.True);
+            foreach (Vector3 cliff in new Vector3[] { new(599229, 354608, 6187), new(599229, 354992, 5551) })
+                Assert.That(nav.GetClosestPoint(pennine, cliff, 32, 32, 64, nav.DefaultFilters), Is.Null, cliff.ToString());
+
+            Vector3 eastApproach = new(601029, 356408, 3745);
+            Vector3 westApproach = new(597429, 356408, 5378);
+            Vector3 pennineSeam = new(565278, 356600, 5793);
+            Vector3 snowdoniaSeam = new(565218, 356600, 5782);
+            Vector3 hurburyExterior = new(547300, 337350, 4963);
+            Assert.That(Vector3.Distance(pennineSeam, snowdoniaSeam), Is.LessThan(80));
+            VerifyTwoWay(pennine, eastApproach, westApproach);
+            VerifyTwoWay(pennine, westApproach, pennineSeam);
+            VerifyTwoWay(pennine, eastApproach, pennineSeam);
+            VerifyTwoWay(snowdonia, snowdoniaSeam, hurburyExterior);
+
+            void VerifyTwoWay(Zone zone, Vector3 start, Vector3 end)
+            {
+                Assert.That(AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, start, end), Is.True, $"{start} to {end}");
+                Assert.That(AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, end, start), Is.True, $"{end} to {start}");
+            }
+        }
+        finally
+        {
+            LocalPathfindingMgr.UnloadNavMesh(pennine);
+            LocalPathfindingMgr.UnloadNavMesh(snowdonia);
+            Environment.CurrentDirectory = previous;
+        }
+    }
+
     [Test]
     public void EveryClassicKeepHasAnEntranceAndReachableInteriorFloors()
     {

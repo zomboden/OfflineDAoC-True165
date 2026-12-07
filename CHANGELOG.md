@@ -4,6 +4,8 @@ The newest version is first.
 
 ## 1.4 (coming next)
 
+- Fixed a stretch of the Pennine Mountains cliff that the navigation mesh treated as walkable. Bots can still take the ground route toward Caer Hurbury.
+
 - Bots traveling between frontiers for RvR now buy a real medallion and take the porter. If they cannot arrange passage, they retry or choose another objective. Local border-keep routes and deliberate dungeon visits remain available.
 
 - Thidranki assault parties keep a shared guard target after the gates fall and can keep pushing briefly if a gate closes again. Thidranki and Abermenai can form fuller parties from the groups already at the rally.

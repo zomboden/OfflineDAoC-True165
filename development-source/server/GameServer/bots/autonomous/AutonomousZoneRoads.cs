@@ -265,6 +265,7 @@ public static class AutonomousZoneRoads
             int cell = document.RootElement.GetProperty("cell").GetInt32();
             foreach (JsonProperty zone in document.RootElement.GetProperty("zones").EnumerateObject())
             {
+                ushort zoneId = ushort.Parse(zone.Name);
                 var anchors = new List<Vector3>();
                 var areas = new List<int>();
                 foreach (JsonElement anchor in zone.Value.GetProperty("anchors").EnumerateArray())
@@ -272,12 +273,23 @@ public static class AutonomousZoneRoads
                     anchors.Add(new(anchor[0].GetSingle(), anchor[1].GetSingle(), anchor[2].GetSingle()));
                     areas.Add(anchor[3].GetInt32());
                 }
+                // Older road catalogs include three cached points on the repaired
+                // Pennine cliff. Skip them even when loading one of those catalogs.
+                var cliffAnchors = new HashSet<int>();
+                if (zoneId == 14)
+                    for (int i = 0; i < anchors.Count; i++)
+                        if (anchors[i] == new Vector3(599833, 354264, 6059) ||
+                            anchors[i] == new Vector3(599808, 354560, 5614) ||
+                            anchors[i] == new Vector3(600115, 354560, 5259))
+                            cliffAnchors.Add(i);
+
                 var next = new List<int>[anchors.Count];
                 var costs = new List<float>[anchors.Count];
                 for (int i = 0; i < next.Length; i++) { next[i] = new(); costs[i] = new(); }
                 foreach (JsonElement edge in zone.Value.GetProperty("edges").EnumerateArray())
                 {
                     int from = edge[0].GetInt32(), to = edge[1].GetInt32();
+                    if (cliffAnchors.Contains(from) || cliffAnchors.Contains(to)) continue;
                     float chord = Vector3.Distance(anchors[from], anchors[to]);
                     // [from, to, walked length]; never below the chord, so the A* estimate stays a lower bound.
                     next[from].Add(to);
@@ -294,11 +306,12 @@ public static class AutonomousZoneRoads
                 };
                 for (int i = 0; i < roads.Anchors.Length; i++)
                 {
+                    if (cliffAnchors.Contains(i)) continue;
                     long key = CellKey((int)MathF.Floor(roads.Anchors[i].X / cell), (int)MathF.Floor(roads.Anchors[i].Y / cell));
                     if (!roads.Cells.TryGetValue(key, out List<int> list)) roads.Cells[key] = list = new();
                     list.Add(i);
                 }
-                result[ushort.Parse(zone.Name)] = roads;
+                result[zoneId] = roads;
             }
         }
         catch (Exception exception)
