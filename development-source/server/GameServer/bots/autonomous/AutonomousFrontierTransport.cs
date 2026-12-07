@@ -80,7 +80,11 @@ public static class AutonomousFrontierTransport
         return false;
     }
     public sealed record Passage(ushort Region, string Medallion, GameLocation Location);
-    public sealed record Request(OFTeleporter Porter, Passage Passage, string ForceId);
+    public const long TravelRequestLifetime = 30_000;
+    public sealed record Request(OFTeleporter Porter, Passage Passage, string ForceId, long ValidUntil = long.MaxValue)
+    {
+        public bool IsFresh(long now) => now < ValidUntil;
+    }
 
     private static AutonomousRvrEventLayer.Plan ActiveSiegePlan(GameBot bot)
     {
@@ -160,7 +164,7 @@ public static class AutonomousFrontierTransport
         (bot.Brain as BotBrain)?.HasAggro != true && (!GameRelic.IsPlayerCarryingRelic(bot) || CarrierPassage(bot, porter, request?.Passage)) &&
         CanBoardForObjective(bot.Realm, AutonomousObjectiveAssignments.KindFor(bot), request?.Passage) &&
         PassageMatchesSiege(bot,request?.Passage) && BattlegroundPassageFits(bot, request?.Passage, GameLoop.GameLoopTime) &&
-        request?.Porter == porter && request.ForceId == (bot.TempProperties.GetProperty<string>("RvrEventForce") ?? $"rvr-{bot.DatabaseID}") &&
+        request?.Porter == porter && request.IsFresh(GameLoop.GameLoopTime) && request.ForceId == (bot.TempProperties.GetProperty<string>("RvrEventForce") ?? $"rvr-{bot.DatabaseID}") &&
         Ticket(bot,request.Passage) != null;
 
     /// <summary>

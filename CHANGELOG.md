@@ -4,6 +4,8 @@ The newest version is first.
 
 ## 1.4 (coming next)
 
+- Bots traveling between frontiers for RvR now buy a real medallion and take the porter. If they cannot arrange passage, they retry or choose another objective. Local border-keep routes and deliberate dungeon visits remain available.
+
 - Thidranki assault parties keep a shared guard target after the gates fall and can keep pushing briefly if a gate closes again. Thidranki and Abermenai can form fuller parties from the groups already at the rally.
 - Fixed repeated autonomous bot routing failures on the Isle of Glass portal approach and at the Breifine and Connacht slopes.
 - Fixed a Savage AI crash when the current target was cleared during a self-buff decision.

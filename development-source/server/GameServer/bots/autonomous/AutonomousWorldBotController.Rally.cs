@@ -113,11 +113,11 @@ public sealed partial class AutonomousWorldBotController
         // Equipment procurement belongs to the bounded per-keep job pool.
         // Do not send every arriving leader (and their followers) shopping.
         bot.TempProperties.RemoveProperty("RvrSupplying");
-        if (operatorBot && bot.CurrentRegionID != keep.Region && TryFrontierTransport(bot,_rvrDestination)) return true;
+        if (operatorBot && bot.CurrentRegionID != keep.Region && TryRvrFrontierTravel(bot, _rvrDestination)) return true;
         GameBot leader = _groupDirective?.Leader;
         if (leader != null && leader != bot && leader.IsAlive)
         {
-            if (bot.CurrentRegionID != keep.Region && TryFrontierTransport(bot,_rvrDestination)) return true;
+            if (bot.CurrentRegionID != keep.Region && TryRvrFrontierTravel(bot, _rvrDestination)) return true;
             if (leader.CurrentRegionID != keep.Region ||
                 Vector2.Distance(new(leader.X,leader.Y),new(keep.X,keep.Y)) > AutonomousRvrRally.CampRadius+2500)
                 return FollowDynamicGroupLeader(bot,_groupDirective);

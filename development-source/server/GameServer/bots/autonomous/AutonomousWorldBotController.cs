@@ -354,6 +354,8 @@ namespace DOL.GS
             try
             {
                 long nowTick = GameLoop.GameLoopTime;
+                if (_frontierTripDeadline != 0 && _requiredFrontierTrip.Source != bot.CurrentRegionID)
+                    _frontierTripDeadline = 0;
                 if (nowTick >= _nextPocketCheckTick)
                 {
                     _nextPocketCheckTick = nowTick + 5_000 + bot.ObjectID % 1_000;
@@ -396,6 +398,8 @@ namespace DOL.GS
                     bot.TempProperties.RemoveProperty("RvrSupplying");
                     _frontierPorter = null;
                     _nextPorterSearch = 0;
+                    _frontierTripDeadline = 0;
+                    _frontierTripRetryAfter = 0;
                     _soloRvrBorderStaged = false;
                     _soloRvrStagingPoint = null;
                     _soloRvrBorderKeep = null;
@@ -1900,6 +1904,11 @@ namespace DOL.GS
                 TravelToBattleground(bot, groupBattleground, new(targetX, targetY, bot.Z));
                 return true;
             }
+            if (directive.ObjectiveKind == eAutonomousObjectiveKind.RvR &&
+                TryRvrFrontierTravel(bot, new("rvr-rejoin", destinationLabel, destinationLabel,
+                    targetRegion, targetX, targetY, 0, bot.Level, false, true)))
+                return true;
+
             DbZonePoint crossing = FindNextCrossing(bot, targetRegion, targetX, targetY);
             if (crossing == null)
             {
@@ -1982,10 +1991,15 @@ namespace DOL.GS
 
             if (directive.ObjectiveKind == eAutonomousObjectiveKind.RvR &&
                 leader.TempProperties.GetProperty<AutonomousFrontierTransport.Request>(AutonomousFrontierTransport.RequestKey) is { } passage &&
-                leader.CurrentRegion == bot.CurrentRegion && passage.Passage.Region != bot.CurrentRegionID &&
-                TryFrontierTransport(bot,new("frontier-passage",passage.Passage.Location.Name,"frontier",
+                passage.IsFresh(GameLoop.GameLoopTime) && leader.CurrentRegion == bot.CurrentRegion &&
+                passage.Passage.Region != bot.CurrentRegionID &&
+                TryRvrFrontierTravel(bot,new("frontier-passage",passage.Passage.Location.Name,"frontier",
                     passage.Passage.Region,passage.Passage.Location.X,passage.Passage.Location.Y,passage.Passage.Location.Z,50,false,true)))
                 return true;
+
+            if (directive.ObjectiveKind == eAutonomousObjectiveKind.RvR &&
+                RequiresRvrFrontierPort(bot.CurrentRegionID, leader.CurrentRegionID, GameRelic.IsPlayerCarryingRelic(bot)))
+                return TravelToGroupRegion(bot, directive, leader.CurrentRegionID, leader.X, leader.Y, "warband leader");
 
             if (directive.Camp != null && bot.CurrentRegionID != directive.Camp.RegionId)
             {
@@ -2536,7 +2550,7 @@ namespace DOL.GS
 
         private bool TravelRvrObjective(GameBot bot, CampDestination destination)
         {
-            if (TryFrontierTransport(bot, destination)) return true;
+            if (TryRvrFrontierTravel(bot, destination)) return true;
             if (bot.CurrentRegionID != destination.RegionId)
             {
                 CampDestination previous = _camp;
@@ -2620,6 +2634,8 @@ namespace DOL.GS
         private CampDestination ChooseRvrDestination(GameBot bot)
         {
             HashSet<ushort> reachable = ReachableRegions(bot.Realm, bot.CurrentRegionID);
+            if (FrontierTripCoolingDown(bot.CurrentRegionID, _failedFrontierTrip.Target, GameLoop.GameLoopTime))
+                reachable.Remove(_failedFrontierTrip.Target);
             // A warband that chose a frontier stays on it for a while. Re-planning every minute across all
             // three frontiers sent bots home and out again through the portal keeps over and over
             // (run 16: 6,500 departures an hour, one Nightshade ported 11 times in 30 minutes). Relic
@@ -6658,8 +6674,12 @@ namespace DOL.GS
         private static DbZonePoint FindNextCrossing(eRealm realm, ushort currentRegion, ushort targetRegion,
             int targetX, int targetY, GameBot quarantineBot)
         {
+            bool ordinaryRvr = quarantineBot != null &&
+                AutonomousObjectiveAssignments.Is(quarantineBot, eAutonomousObjectiveKind.RvR) &&
+                !GameRelic.IsPlayerCarryingRelic(quarantineBot) && AutonomousRealmRaid.GetView(quarantineBot.Group) == null;
             DbZonePoint[] points = ZonePoints()
                 .Where(point => IsAuthoritativeZonePointEdge(point) &&
+                                (!ordinaryRvr || CanUseRvrOverlandEdge(targetRegion, point.SourceRegion, point.TargetRegion)) &&
                                 AutonomousDungeonGoalCatalog.CanUseEntrance(point, targetRegion, targetX, targetY) &&
                                 (point.Realm == 0 || point.Realm == (ushort)realm) &&
                                 AutonomousDarknessFallsPolicy.CanUsePortalRow(realm, point) &&

@@ -13,6 +13,16 @@ public sealed partial class AutonomousWorldBotController
     private long _nextPorterSearch;
     private Vector3? _frontierWaitingPoint;
     private long _nextWaitingPointSearch;
+    private (ushort Source, ushort Target) _requiredFrontierTrip;
+    private long _frontierTripDeadline;
+    private long _frontierUnavailableSince;
+    private long _nextFrontierTripAttempt;
+    private (ushort Source, ushort Target) _failedFrontierTrip;
+    private long _frontierTripRetryAfter;
+
+    private const long FrontierTripLimit = 12 * 60_000;
+    private const long FrontierTripUnavailableLimit = 75_000;
+    private const long FrontierTripCooldown = 3 * 60_000;
 
     private bool TryReturnFromForeignFrontier(GameBot bot)
     {
@@ -38,15 +48,113 @@ public sealed partial class AutonomousWorldBotController
     /// L1: 166 of Midgard's 350 and 34 of Hibernia's 80 RvR stagings were at the second keep; those bots counted as
     /// assigned but never reached the muster, so it could not reach its march threshold and marched with half an army).
     /// </summary>
-    public static bool MayFetchFrontierMedallion(int distanceToMerchant, bool committedToSiegeAbroad) =>
-        committedToSiegeAbroad || distanceToMerchant <= FrontierMedallionReach;
+    public static bool MayFetchFrontierMedallion(int distanceToMerchant, bool committedToSiegeAbroad,
+        bool requiredPassage = false) =>
+        requiredPassage || committedToSiegeAbroad || distanceToMerchant <= FrontierMedallionReach;
 
-    private bool TryFrontierTransport(GameBot bot, CampDestination destination)
+    public static bool RequiresRvrFrontierPort(ushort source, ushort target, bool carryingRelic) =>
+        !carryingRelic && source != target && IsOutdoorFrontierRegion(source) && IsOutdoorFrontierRegion(target);
+
+    public static bool CanUseRvrOverlandEdge(ushort destination, ushort source, ushort target) =>
+        !IsOutdoorFrontierRegion(destination) || AutonomousDungeonPolicy.IsSharedFrontierDungeon(source) ||
+        !AutonomousDungeonPolicy.IsSharedFrontierDungeon(target);
+
+    private static bool IsOutdoorFrontierRegion(ushort region) => region is 1 or 100 or 200;
+
+    public static bool FrontierTripExpired(long now, long deadline, long unavailableSince) =>
+        now >= deadline || unavailableSince > 0 && now - unavailableSince >= FrontierTripUnavailableLimit;
+
+    private bool FrontierTripCoolingDown(ushort source, ushort target, long now) =>
+        _failedFrontierTrip == (source, target) && now < _frontierTripRetryAfter;
+
+    private bool TryRvrFrontierTravel(GameBot bot, CampDestination destination)
+    {
+        ushort source = bot.CurrentRegionID;
+        ushort target = destination.RegionId;
+        bool carrying = GameRelic.IsPlayerCarryingRelic(bot);
+        if (!RequiresRvrFrontierPort(source, target, carrying))
+        {
+            // A follower returning from an interior or Darkness Falls must
+            // reach its own realm first. A bot inside a frontier dungeon can
+            // still take a real exit, and battlegrounds retain their own exit.
+            if (!carrying && IsOutdoorFrontierRegion(target) && !IsOutdoorFrontierRegion(source) &&
+                !BattlegroundBrackets.IsBattlegroundRegion(source) &&
+                !AutonomousDungeonPolicy.IsSharedFrontierDungeon(source) &&
+                AutonomousRvrStaging.TryGetBorderKeep(bot.Realm, out var home) && target != home.RegionId)
+            {
+                CampDestination previous = _camp;
+                _camp = new("rvr-porter-approach", home.Name, home.Name, home.RegionId,
+                    (int)home.Position.X, (int)home.Position.Y, (int)home.Position.Z, bot.Level, false, false);
+                try { return TravelAcrossRegions(bot); }
+                finally { _camp = previous; }
+            }
+
+            return TryFrontierTransport(bot, destination);
+        }
+
+        long now = GameLoop.GameLoopTime;
+        if (FrontierTripCoolingDown(source, target, now))
+        {
+            SetRvrStatus(bot, "Waiting to retry frontier travel", destination.MonsterName,
+                "Porter passage is unavailable; retrying or choosing another objective");
+            return true;
+        }
+
+        if (_requiredFrontierTrip != (source, target) || _frontierTripDeadline == 0)
+        {
+            _requiredFrontierTrip = (source, target);
+            _frontierTripDeadline = now + FrontierTripLimit;
+            _frontierUnavailableSince = 0;
+            _nextFrontierTripAttempt = 0;
+        }
+
+        if (FrontierTripExpired(now, _frontierTripDeadline, _frontierUnavailableSince))
+        {
+            _failedFrontierTrip = _requiredFrontierTrip;
+            _frontierTripRetryAfter = now + FrontierTripCooldown;
+            _frontierTripDeadline = 0;
+            bot.TempProperties.RemoveProperty(AutonomousFrontierTransport.RequestKey);
+            bot.StopMovingOnPath();
+            bot.StopMoving();
+            if (!_rvrSharedEvent && _rvrDestination?.RegionId == target)
+            {
+                _rvrDestination = null;
+                _rvrApproachDestination = null;
+                _nextRvrPlanReview = 0;
+                _rvrFrontierCommittedUntil = 0;
+            }
+            Log.Info($"RVR_FRONTIER_TRAVEL_DEFERRED bot={bot.Name} id={bot.DatabaseID} from={source} to={target} " +
+                     $"reason={(_frontierUnavailableSince > 0 ? "passage-unavailable" : "travel-timeout")}");
+            SetRvrStatus(bot, "Waiting to retry frontier travel", destination.MonsterName,
+                "The porter trip did not complete");
+            return true;
+        }
+
+        if (now < _nextFrontierTripAttempt)
+            return true;
+        if (TryFrontierTransport(bot, destination, required: true))
+        {
+            _frontierUnavailableSince = 0;
+            return true;
+        }
+
+        bot.TempProperties.RemoveProperty(AutonomousFrontierTransport.RequestKey);
+        bot.StopMovingOnPath();
+        bot.StopMoving();
+        if (_frontierUnavailableSince == 0)
+            _frontierUnavailableSince = now;
+        _nextFrontierTripAttempt = now + 15_000 + bot.ObjectID % 2_000;
+        SetRvrStatus(bot, "Waiting for frontier passage", destination.MonsterName,
+            "Retrying the porter route");
+        return true;
+    }
+
+    private bool TryFrontierTransport(GameBot bot, CampDestination destination, bool required = false)
     {
         if (bot.CurrentRegionID == destination.RegionId || bot.CurrentRegionID is not (1 or 100 or 200) ||
             destination.RegionId is not (1 or 100 or 200)) return false;
         var passage = AutonomousFrontierTransport.Destination(bot.Realm,destination.RegionId);
-        if (passage == null) return false;
+        if (passage == null || required && !AutonomousFrontierTransport.PassageMatchesSiege(bot, passage)) return false;
         // A relic carrier takes only its own portal keep's port home (relic audit B4; the porter itself is checked at boarding).
         bool carrier = GameRelic.IsPlayerCarryingRelic(bot);
         if (carrier && !GameRelic.CarrierMayTakePortalKeepPort(bot.Realm, bot.Realm, bot.CurrentRegionID, passage.Region)) return false;
@@ -73,23 +181,34 @@ public sealed partial class AutonomousWorldBotController
         // Declare the transport intent before approaching its merchant. A
         // returning PvE bot may need its own portal-keep door to BUY the ticket.
         // Boarding still requires the real purchased medallion and all safety checks.
-        bot.TempProperties.SetProperty(AutonomousFrontierTransport.RequestKey,new AutonomousFrontierTransport.Request(
-            _frontierPorter,passage,bot.TempProperties.GetProperty<string>("RvrEventForce") ?? $"rvr-{bot.DatabaseID}"));
+        long now = GameLoop.GameLoopTime;
+        string forceId = bot.TempProperties.GetProperty<string>("RvrEventForce") ?? $"rvr-{bot.DatabaseID}";
+        var request = bot.TempProperties.GetProperty<AutonomousFrontierTransport.Request>(AutonomousFrontierTransport.RequestKey);
+        if (request?.Porter != _frontierPorter || request.Passage.Region != passage.Region ||
+            request.ForceId != forceId || (request.ValidUntil != long.MaxValue) != required ||
+            !request.IsFresh(now + AutonomousFrontierTransport.TravelRequestLifetime / 2))
+        {
+            request = new(_frontierPorter, passage, forceId,
+                required ? now + AutonomousFrontierTransport.TravelRequestLifetime : long.MaxValue);
+            bot.TempProperties.SetProperty(AutonomousFrontierTransport.RequestKey, request);
+        }
         if (AutonomousFrontierTransport.Ticket(bot,passage) == null)
         {
-            if (_medallionMerchant?.ObjectState != GameObject.eObjectState.Active ||
-                !_medallionMerchant.TradeItems.GetAllItems().Values.OfType<DbItemTemplate>().Any(item=>item.Id_nb==passage.Medallion))
-                _medallionMerchant = _frontierPorter.GetNPCsInRadius(3000).OfType<GameMerchant>()
-                    .Where(npc => (npc.Realm==bot.Realm || npc.Realm==eRealm.None) && npc.TradeItems?.GetAllItems().Values.OfType<DbItemTemplate>().Any(item=>item.Id_nb==passage.Medallion)==true)
-                    .OrderBy(_frontierPorter.GetDistanceTo).FirstOrDefault();
-            if (_medallionMerchant == null) return false;
+            DbItemTemplate template = FindMedallionStock(_medallionMerchant, passage.Medallion);
+            if (template == null)
+            {
+                _medallionMerchant = AutonomousFrontierTransport.MedallionMerchant(_frontierPorter, bot.Realm, passage.Medallion);
+                template = FindMedallionStock(_medallionMerchant, passage.Medallion);
+            }
+            if (template == null) return false;
             // Each realm sells frontier medallions only at its first border keep (Druim Ligen, Castle Sauvage, Svasud
             // Faste). A bot staged at the other border keep walks into the frontier through that keep's gate, as players
             // do, instead of crossing the realm for a medallion (run 24: Hibernians at Druim Cain stood still for 15
             // minutes "collecting a frontier medallion" 110,000 units from Araisa).
             int merchantDistance = bot.GetDistanceTo(_medallionMerchant);
             if (merchantDistance > FrontierMedallionReach &&
-                !MayFetchFrontierMedallion(merchantDistance, AutonomousFrontierTransport.HasCommittedSiegePassage(bot, passage))) return false;
+                !MayFetchFrontierMedallion(merchantDistance, !required && AutonomousFrontierTransport.HasCommittedSiegePassage(bot, passage),
+                    requiredPassage: required)) return false;
             // A ride (town teleporter or horse route) when clearly faster than walking to the merchant.
             if (TryBeginFasterStableRoute(bot, new(_medallionMerchant.X, _medallionMerchant.Y, _medallionMerchant.Z), _medallionMerchant.Name))
                 return true;
@@ -98,7 +217,6 @@ public sealed partial class AutonomousWorldBotController
                 SetRvrStatus(bot,"Collecting frontier medallion",destination.MonsterName,$"Walking to {_medallionMerchant.Name} for {passage.Medallion}");
                 return true;
             }
-            var template = _medallionMerchant.TradeItems.GetAllItems().Values.OfType<DbItemTemplate>().First(item=>item.Id_nb==passage.Medallion);
             var slot = bot.Inventory.FindFirstEmptySlot(eInventorySlot.FirstBackpack,eInventorySlot.LastBackpack);
             if (slot == eInventorySlot.Invalid)
             {
@@ -106,14 +224,15 @@ public sealed partial class AutonomousWorldBotController
                 // gates. Sell one ordinary disposable item at this real merchant;
                 // never delete an item or grant a free ticket/teleport.
                 var trash = AutonomousBotEconomy.FindVendorTrashCandidate(bot);
-                if (trash != null)
-                    AutonomousBotEconomy.TrySellToVendor(bot, _medallionMerchant, trash, out _);
+                bool sold = trash != null && AutonomousBotEconomy.TrySellToVendor(bot, _medallionMerchant, trash, out _);
+                if (required && !sold) return false;
                 SetRvrStatus(bot, "Making room for frontier medallion", destination.MonsterName,
                     "At the real merchant; preserving equipped items and protected upgrades");
                 return true;
             }
-            if (slot==eInventorySlot.Invalid || template.Price<0 || template.Price>0 && !AutonomousBotEconomy.TrySpend(bot.DatabaseID,template.Price, BotMoneyLedger165.Kind.Travel))
-                return false; // Existing legal dungeon itinerary remains available.
+            if (template.Price < 0 || template.Price > 0 &&
+                !AutonomousBotEconomy.TrySpend(bot.DatabaseID, template.Price, BotMoneyLedger165.Kind.Travel))
+                return false;
             var ticket = GameInventoryItem.Create(template);
             if (ticket == null || !bot.Inventory.AddItem(slot,ticket))
             {
@@ -139,8 +258,7 @@ public sealed partial class AutonomousWorldBotController
         if (Vector3.Distance(new(bot.X,bot.Y,bot.Z),_frontierWaitingPoint.Value) > 40)
             IssuePath(bot,_frontierWaitingPoint.Value);
         else { bot.StopMovingOnPath(); bot.StopMoving(); }
-        AutonomousFrontierTransport.WakeBoardingPorter(bot,
-            bot.TempProperties.GetProperty<AutonomousFrontierTransport.Request>(AutonomousFrontierTransport.RequestKey));
+        AutonomousFrontierTransport.WakeBoardingPorter(bot, request);
         SetRvrStatus(bot,"Boarding frontier teleporter",destination.MonsterName,
             AutonomousFrontierTransport.HasDefenderPriority(bot, passage)
                 ? $"At {_frontierPorter.Name}; priority defense departure to {passage.Location.Name}"
@@ -149,4 +267,9 @@ public sealed partial class AutonomousWorldBotController
                     : $"At {_frontierPorter.Name}; waiting for the warband and the native departure to {passage.Location.Name}");
         return true;
     }
+
+    private static DbItemTemplate FindMedallionStock(GameMerchant merchant, string medallion) =>
+        merchant?.ObjectState == GameObject.eObjectState.Active
+            ? merchant.TradeItems?.GetAllItems().Values.OfType<DbItemTemplate>().FirstOrDefault(item => item.Id_nb == medallion)
+            : null;
 }

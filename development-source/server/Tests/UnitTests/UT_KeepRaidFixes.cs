@@ -106,6 +106,49 @@ public class UT_KeepRaidFixes
             "a roamer at Vindsaul walks into its own frontier through Vindsaul's gate");
         Assert.That(AutonomousWorldBotController.MayFetchFrontierMedallion(92_500, true), Is.True,
             "a siege recruit at Vindsaul rides or walks to Svasud's teleporter");
+        Assert.That(AutonomousWorldBotController.MayFetchFrontierMedallion(92_500, false, requiredPassage: true),
+            Is.True, "an ordinary warband crossing into another frontier needs the same real merchant");
+    });
+
+    [TestCase((ushort)1, (ushort)100)]
+    [TestCase((ushort)1, (ushort)200)]
+    [TestCase((ushort)100, (ushort)1)]
+    [TestCase((ushort)100, (ushort)200)]
+    [TestCase((ushort)200, (ushort)1)]
+    [TestCase((ushort)200, (ushort)100)]
+    public void OnlyCrossFrontierTransitRequiresPaidPassage(ushort source, ushort target) => Assert.Multiple(() =>
+    {
+        Assert.That(AutonomousWorldBotController.RequiresRvrFrontierPort(source, target, false), Is.True);
+        Assert.That(AutonomousWorldBotController.RequiresRvrFrontierPort(source, source, false), Is.False);
+        Assert.That(AutonomousWorldBotController.RequiresRvrFrontierPort(source, target, true), Is.False, "relic carrier rules");
+        Assert.That(AutonomousWorldBotController.RequiresRvrFrontierPort(source, 252, false), Is.False, "battleground passage");
+        Assert.That(AutonomousWorldBotController.RequiresRvrFrontierPort(source, 248, false), Is.False, "Summoner's Hall");
+    });
+
+    [TestCase((ushort)1, (ushort)277)]
+    [TestCase((ushort)100, (ushort)246)]
+    [TestCase((ushort)200, (ushort)276)]
+    public void DungeonEdgesAreForVisitsAndExitsRatherThanOutdoorTransit(ushort frontier, ushort dungeon) =>
+        Assert.Multiple(() =>
+        {
+            Assert.That(AutonomousWorldBotController.CanUseRvrOverlandEdge(frontier, frontier, dungeon), Is.False);
+            Assert.That(AutonomousWorldBotController.CanUseRvrOverlandEdge(100, frontier, dungeon), Is.False);
+            Assert.That(AutonomousWorldBotController.CanUseRvrOverlandEdge(frontier, dungeon, frontier), Is.True);
+            Assert.That(AutonomousWorldBotController.CanUseRvrOverlandEdge(frontier, 248, dungeon), Is.True);
+            Assert.That(AutonomousWorldBotController.CanUseRvrOverlandEdge(dungeon, frontier, dungeon), Is.True);
+            Assert.That(AutonomousWorldBotController.CanUseRvrOverlandEdge(248, frontier, dungeon), Is.True);
+        });
+
+    [Test]
+    public void FailedFrontierTripsAndUnrefreshedRequestsExpire() => Assert.Multiple(() =>
+    {
+        Assert.That(AutonomousWorldBotController.FrontierTripExpired(75_999, 600_000, 1_000), Is.False);
+        Assert.That(AutonomousWorldBotController.FrontierTripExpired(76_000, 600_000, 1_000), Is.True);
+        Assert.That(AutonomousWorldBotController.FrontierTripExpired(599_999, 600_000, 0), Is.False);
+        Assert.That(AutonomousWorldBotController.FrontierTripExpired(600_000, 600_000, 0), Is.True);
+        Assert.That(new AutonomousFrontierTransport.Request(null, null, "force", 30_000).IsFresh(29_999), Is.True);
+        Assert.That(new AutonomousFrontierTransport.Request(null, null, "force", 30_000).IsFresh(30_000), Is.False);
+        Assert.That(new AutonomousFrontierTransport.Request(null, null, "force").IsFresh(30_000), Is.True);
     });
     [Test]
     public void AWarbandHoldsTheCapturedKeepUntilItsGuardsAreBack() => Assert.Multiple(() =>
